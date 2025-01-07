@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+
 const firebaseConfig = {
     apiKey: "REDACTED",
     authDomain: "elixpoai.firebaseapp.com",
