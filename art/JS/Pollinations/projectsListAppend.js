@@ -1,6 +1,6 @@
-let firstFocusSegment = 'Featured Section'; 
+let firstFocusSegmentProjects = 'Featured Section';
 document.addEventListener('DOMContentLoaded', () => {
-    const segmentList = document.querySelector('.segment-list');
+    const segmentList = document.querySelector('.segment-list-projects');
     let dragEndedRecently = false;
     let showDetailsTimeout;
     const segmentContent = [
@@ -59,11 +59,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function getScrollTopToCenterElementIndex(index) {
         const segments = segmentList.querySelectorAll('.segment-item');
         if (index < 0 || index >= segments.length) return segmentList.scrollTop;
-    
+
         const targetElement = segments[index];
         const targetScrollTop = targetElement.offsetTop - (segmentList.clientHeight / 2) + (targetElement.offsetHeight / 2);
-    
-        // console.log(`getScrollTopToCenterElementIndex: index=${index}, targetScrollTop=${targetScrollTop}`);
+
         return targetScrollTop;
     }
 
@@ -166,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const closestIndex = getClosestElementIndexToCenter();
         if (closestIndex !== -1) {
             scrollToSegment(closestIndex, 800, 'easeOutElastic(1, .2)');
-            
+
         }
     }
 
@@ -196,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
             animation = null;
         }
         segmentList.removeEventListener('scroll', handleScrollOnScroll);
-        clearTimeout(scrollTimeout); 
+        clearTimeout(scrollTimeout);
         clearTimeout(showDetailsTimeout);
     });
 
@@ -205,7 +204,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
 
         const deltaY = e.clientY - startY;
-      
+
         const newScrollTop = startScrollTop - (deltaY * dragSensitivityFactor);
         segmentList.scrollTop = newScrollTop;
         updateStyles();
@@ -215,19 +214,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isDragging) return;
         isDragging = false;
         segmentList.style.cursor = 'grab';
-    
+
         if (!segmentList.dataset.scrollListenerAdded) {
             segmentList.addEventListener('scroll', handleScrollOnScroll);
             segmentList.dataset.scrollListenerAdded = 'true';
         }
-    
+
         dragEndedRecently = true;
-    
+
         setTimeout(() => {
             dragEndedRecently = false;
-        }, 300); 
-    
-        
+        }, 300);
+
         clearTimeout(scrollTimeout);
         scrollTimeout = setTimeout(() => {
             handleScrollStop();
@@ -253,10 +251,10 @@ document.addEventListener('DOMContentLoaded', () => {
         targetIndex = Math.max(0, Math.min(segments.length - 1, targetIndex));
 
         scrollToSegment(targetIndex, 800, 'easeInOutQuad');
-        clearTimeout(scrollTimeout); 
-         clearTimeout(showDetailsTimeout); 
+        clearTimeout(scrollTimeout);
+         clearTimeout(showDetailsTimeout);
 
-        
+
     }, { passive: false });
 
     const handleScrollOnScroll = () => {
@@ -273,31 +271,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
 
+    // Add click listener for scrolling to the clicked segment
     segmentList.addEventListener('click', (e) => {
+        // Prevent click handling immediately after a drag
         if (dragEndedRecently) {
-            e.stopPropagation();
+            e.stopPropagation(); // Stop the click event from propagating further
             return;
         }
-    
+
         const clickedSegment = e.target.closest('.segment-item');
-        if (!clickedSegment) return;
-    
+        // Check if the click was on a segment item
+        if (!clickedSegment) {
+            return; // If not, do nothing
+        }
+
+        // Get the index of the clicked segment from its data attribute
         const clickedIndex = parseInt(clickedSegment.dataset.index, 10);
-    
+
+        // Ensure the index is valid
         if (!isNaN(clickedIndex) && clickedIndex !== -1) {
+            // Scroll to the clicked segment using the existing function
             scrollToSegment(clickedIndex, 500, 'easeInOutQuad');
-    
+
+            // Clear any pending scroll stop or details display timers
             clearTimeout(scrollTimeout);
             clearTimeout(showDetailsTimeout);
-    
-            delayedShowProjectDetails(`Segment ${clickedIndex + 1}`);
+
+            // Note: The delayedShowProjectDetails call is handled within scrollToSegment's complete callback
+            // or immediately if no scroll is needed.
         }
     });
 
     populateSegments();
     requestAnimationFrame(() => {
          setDynamicPadding();
-        const initialContentText = firstFocusSegment;
+        const initialContentText = firstFocusSegmentProjects;
         const segments = segmentList.querySelectorAll('.segment-item');
 
         let segmentToCenter = null;

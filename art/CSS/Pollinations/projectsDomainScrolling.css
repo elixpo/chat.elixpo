@@ -1,18 +1,19 @@
 
-.segment-scroll-container {
+.segment-scroll-container-projects {
     font-family: 'Kalam', cursive; /* Hand-drawn style font */
     position: relative;
     left: 82%; 
-    top: 60%;
+    top: 50%;
     font-size: 1.3em;
     transform: translateY(-50%); 
     display: flex;
     align-items: center;
     z-index: 1000; 
+    mix-blend-mode: screen;
 }
 
 /* Wrapper for the scrollable list to control dimensions and hide overflow */
-.segment-list-wrapper {
+.segment-list-wrapper-projects {
     position: relative; 
     width: 250px; 
     height: 350px; 
@@ -21,7 +22,7 @@
     border-radius: 8px;
 }
 
-.segment-list {
+.segment-list-projects {
     width: 100%;
     height: 100%;
     overflow-y: scroll;
@@ -37,7 +38,7 @@
     backdrop-filter: blur(10px);    
 }
 
-.segment-list::-webkit-scrollbar {
+.segment-list-projects::-webkit-scrollbar {
     display: none;  
 }
 
@@ -85,7 +86,7 @@
 
 
 /* Gradient overlays for fading edges */
-.fade-overlay {
+.fade-overlay-projects {
     position: absolute;
     left: 0;
     right: 0;
