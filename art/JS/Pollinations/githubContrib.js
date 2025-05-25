@@ -1,5 +1,5 @@
 
-  const GITHUB_TOKEN = "REDACTED"; // 🔒 Replace with your token
+  const GITHUB_TOKEN = "REDACTED";
 
   async function getTopContributors(owner, repo, topN = 10) {
     const url = `https://api.github.com/repos/${owner}/${repo}/contributors?per_page=${topN}`;
