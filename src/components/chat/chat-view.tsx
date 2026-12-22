@@ -38,6 +38,7 @@ export function ChatView({
   const share = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const scrollTop = useRef(0);
   const running = status === "running";
 
   useEffect(() => {
@@ -54,11 +55,18 @@ export function ChatView({
     localStorage.setItem("pack", next);
   };
 
-  // Follows new text unless the reader has scrolled up.
+  // Follows new text, loading pictures and the panel opening, unless the reader has scrolled up.
+  const showThread = messages.length > 0;
   useEffect(() => {
     const element = scroller.current;
-    if (element && follow.current && messages.length) element.scrollTop = element.scrollHeight;
-  }, [messages]);
+    if (!showThread || !element?.firstElementChild) return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element.firstElementChild);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [showThread]);
 
   // Opens an artifact when the running turn makes or changes one.
   const lastParts = messages[messages.length - 1]?.parts;
@@ -89,6 +97,8 @@ export function ChatView({
       onStop={agent.stop}
       onSend={(text, attachments) => {
         follow.current = true;
+        // The composer moves to the bottom of the page and must start empty there.
+        if (starter.text) setStarter((s) => ({ text: "", key: s.key + 1 }));
         send({ text, attachments, pack, projectId });
       }}
     />
@@ -135,7 +145,10 @@ export function ChatView({
           ref={scroller}
           onScroll={(event) => {
             const el = event.currentTarget;
-            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            // Growing content also fires scroll events; only moving up means the reader left the end.
+            if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) follow.current = true;
+            else if (el.scrollTop < scrollTop.current) follow.current = false;
+            scrollTop.current = el.scrollTop;
           }}
         >
           <div className="thread">

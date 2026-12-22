@@ -3,6 +3,7 @@
   --paper: #fbfbf8;
   --paper-deep: #eff1ed;
   --card: #ffffff;
+  --active: #ffffff;
   --ink: #142018;
   --ink-inverse: #ffffff;
   --muted: #5f6962;
@@ -20,6 +21,7 @@
   --paper: #121814;
   --paper-deep: #1a221d;
   --card: #19211c;
+  --active: #2a352e;
   --ink: #eef1ea;
   --ink-inverse: #142018;
   --muted: #a0aca3;
@@ -817,7 +819,7 @@ td code {
 }
 .side-link:hover,
 .side-link[aria-current="page"] {
-  background: var(--card);
+  background: var(--active);
 }
 .side-link svg {
   flex: none;
@@ -856,7 +858,7 @@ td code {
 }
 .side-chat:hover,
 .side-chat[data-active="true"] {
-  background: var(--card);
+  background: var(--active);
 }
 .side-chat > a {
   flex: 1;
@@ -1695,6 +1697,7 @@ dialog::backdrop {
   .hero-copy h1 {
     font-size: clamp(3rem, 15vw, 4.6rem);
   }
+  .orbit-one,
   .object {
     display: none;
   }
