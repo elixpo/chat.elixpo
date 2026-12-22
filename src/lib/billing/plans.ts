@@ -1,7 +1,7 @@
 import type { CatalogModel } from "@/lib/models/catalog";
 import type { PackId } from "@/lib/models/packs";
 
-export type PlanId = "free" | "pro" | "max";
+export type PlanId = "free" | "plus" | "pro" | "max";
 
 export interface Plan {
   id: PlanId;
@@ -16,8 +16,9 @@ export interface Plan {
 }
 
 /**
- * One credit is 0.001 pollen of model cost (about $0.001). At full daily use the
- * model cost is about $3, $15 and $39 a month, so each paid plan covers itself.
+ * One credit is 0.001 pollen of model cost (about $0.001). The allowances are set so
+ * that a plan used in full every day still covers its models after 18% GST and the
+ * payment fee, in both currencies and on yearly billing. tests/billing.test.ts checks it.
  */
 export const POLLEN_PER_CREDIT = 0.001;
 
@@ -26,36 +27,46 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "free",
     name: "Free",
     summary: "Chat, search and images to get started.",
-    dailyCredits: 100,
+    dailyCredits: 30,
     packs: ["quick", "balanced"],
     video: false,
     price: { usd: { month: 0, year: 0 }, inr: { month: 0, year: 0 } },
     features: [
-      "100 credits a day",
+      "30 credits a day",
       "Quick and Balanced packs",
       "Web search, images and voice",
       "Projects, memory and artifacts",
     ],
   },
+  plus: {
+    id: "plus",
+    name: "Plus",
+    summary: "Room for everyday use.",
+    dailyCredits: 90,
+    packs: ["quick", "balanced", "deep"],
+    video: false,
+    price: { usd: { month: 8, year: 80 }, inr: { month: 399, year: 3990 } },
+    features: ["90 credits a day", "Deep pack for harder questions", "Everything in Free"],
+  },
   pro: {
     id: "pro",
     name: "Pro",
-    summary: "Deeper models and video for daily work.",
-    dailyCredits: 500,
+    summary: "Code and video for daily work.",
+    dailyCredits: 450,
     packs: ["quick", "balanced", "deep", "code"],
     video: true,
-    price: { usd: { month: 19, year: 180 }, inr: { month: 1499, year: 14390 } },
-    features: ["500 credits a day", "Deep and Code packs", "Video generation", "Everything in Free"],
+    price: { usd: { month: 20, year: 200 }, inr: { month: 1999, year: 19990 } },
+    features: ["450 credits a day", "Code pack", "Video generation", "Everything in Plus"],
   },
   max: {
     id: "max",
     name: "Max",
     summary: "The largest allowance for heavy use.",
-    dailyCredits: 1300,
+    dailyCredits: 1100,
     packs: ["quick", "balanced", "deep", "code"],
     video: true,
-    price: { usd: { month: 49, year: 468 }, inr: { month: 3999, year: 38390 } },
-    features: ["1,300 credits a day", "Everything in Pro"],
+    price: { usd: { month: 50, year: 500 }, inr: { month: 4999, year: 49990 } },
+    features: ["1,100 credits a day", "Everything in Pro"],
   },
 };
 

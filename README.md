@@ -176,7 +176,8 @@ flowchart LR
 
 - **In depth:** [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md) and
   [database migrations](migrations/README.md).
-- **Planning:** [feature comparison](docs/FEATURE_GAPS.md) and [going live](docs/LAUNCH.md).
+- **Planning:** [feature comparison](docs/FEATURE_GAPS.md), [keys](docs/KEYS.md)
+  and [going live](docs/LAUNCH.md).
 - **The whole ecosystem:** [elixpo.com/architecture](https://elixpo.com/architecture).
 
 ## Built by the community

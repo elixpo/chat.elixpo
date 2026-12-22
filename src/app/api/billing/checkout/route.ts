@@ -18,7 +18,7 @@ export const POST = withUser(async (request, user) => {
       tier: body.tier,
       currency: body.currency === "USD" ? "USD" : "INR",
       interval: body.interval === "year" ? "year" : "month",
-      customer: { uid: user.id, email: user.email },
+      customer: { uid: user.id, email: user.email, name: user.displayName },
       success_url: `${env.APP_URL || new URL(request.url).origin}/settings?upgraded=1`,
     }),
   });

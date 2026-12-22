@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { POST as payWebhook } from "@/app/api/webhooks/pay/route";
-import { PLANS } from "@/lib/billing/plans";
+import { PLANS, POLLEN_PER_CREDIT } from "@/lib/billing/plans";
 import { getPlan, requireCredits } from "@/lib/billing/usage";
 import { hmacSha256Hex } from "@/lib/server/crypto";
 import { rateLimit } from "@/lib/server/http";
@@ -33,10 +33,22 @@ const pay = async (data: Record<string, unknown>) =>
 
 test("the paid plans match the catalogue sent to Elixpo Pay", () => {
   const text = JSON.stringify(catalogue);
-  for (const plan of [PLANS.pro, PLANS.max]) {
+  for (const plan of [PLANS.plus, PLANS.pro, PLANS.max]) {
     for (const price of [plan.price.usd, plan.price.inr]) {
       for (const amount of [price.month, price.year])
         expect(text, `${plan.id} ${amount}`).toContain(String(amount * 100));
+    }
+  }
+});
+
+test("a paid plan used in full still covers its models", () => {
+  const rupeesPerDollar = 95;
+  const kept = 0.97 / 1.18;
+  for (const plan of [PLANS.plus, PLANS.pro, PLANS.max]) {
+    const cost = plan.dailyCredits * 30 * POLLEN_PER_CREDIT;
+    const { usd, inr } = plan.price;
+    for (const month of [usd.month, usd.year / 12, inr.month / rupeesPerDollar, inr.year / 12 / rupeesPerDollar]) {
+      expect(month * kept, plan.id).toBeGreaterThan(cost);
     }
   }
 });
@@ -69,12 +81,12 @@ test("an unsigned payment event is refused", async () => {
 
 test("work stops when the daily allowance is used", async () => {
   addUser();
-  await requireCredits("u1", PLANS.free, 100);
+  await requireCredits("u1", PLANS.free, PLANS.free.dailyCredits);
   world.sql
     .prepare(
-      "INSERT INTO usage_ledger (id, user_id, day, kind, model, credits, created_at) VALUES ('l','u1',?,'text','m',99,0)",
+      "INSERT INTO usage_ledger (id, user_id, day, kind, model, credits, created_at) VALUES ('l','u1',?,'text','m',?,0)",
     )
-    .run(new Date().toISOString().slice(0, 10));
+    .run(new Date().toISOString().slice(0, 10), PLANS.free.dailyCredits - 1);
   await requireCredits("u1", PLANS.free, 1);
   await expect(requireCredits("u1", PLANS.free, 2)).rejects.toMatchObject({ code: "out_of_credits" });
 });

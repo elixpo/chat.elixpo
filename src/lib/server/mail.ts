@@ -30,6 +30,7 @@ async function trigger(
   }
 }
 
+/** The only email this app sends. Elixpo Pay emails people about payments and plans. */
 export async function sendWelcome(user: SessionUser) {
   const env = await getEnv();
   await trigger(
@@ -37,23 +38,5 @@ export async function sendWelcome(user: SessionUser) {
     user.email,
     { name: user.displayName, app_url: env.APP_URL ?? "" },
     `chat-welcome-${user.id}`,
-  );
-}
-
-export async function sendPlanChange(
-  user: { id: string; email: string; name: string },
-  plan: { name: string; expiresAt: string | null; version: number },
-) {
-  const env = await getEnv();
-  await trigger(
-    env.MAILS_PLAN_URL,
-    user.email,
-    {
-      name: user.name,
-      plan: plan.name,
-      expires_at: plan.expiresAt?.slice(0, 10) ?? "",
-      app_url: env.APP_URL ?? "",
-    },
-    `chat-plan-${user.id}-${plan.version}`,
   );
 }
