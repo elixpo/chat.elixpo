@@ -16,7 +16,7 @@
   "javascript": { "formatter": { "quoteStyle": "double" } },
   "linter": {
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": { "noExplicitAny": "off", "noArrayIndexKey": "off" },
       "style": { "noNonNullAssertion": "off", "noDescendingSpecificity": "off" },
       "complexity": { "noImportantStyles": "off" },

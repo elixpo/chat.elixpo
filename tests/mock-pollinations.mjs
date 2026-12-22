@@ -117,7 +117,9 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
     if (!body.stream) {
       const search = /sonar|search/.test(body.model);
       return json({
-        choices: [{ message: { content: search ? "A reef was mapped and sensors were deployed." : "Sample chat title" } }],
+        choices: [
+          { message: { content: search ? "A reef was mapped and sensors were deployed." : "Sample chat title" } },
+        ],
         ...(search ? { citations: ["https://example.com/reef", "https://example.org/sensors"] } : {}),
         usage,
       });
@@ -136,7 +138,13 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
         const args = JSON.stringify(call.args);
         const half = Math.floor(args.length / 2);
         send({
-          tool_calls: [{ index, id: `call_${requests.length}_${index}`, function: { name: call.name, arguments: args.slice(0, half) } }],
+          tool_calls: [
+            {
+              index,
+              id: `call_${requests.length}_${index}`,
+              function: { name: call.name, arguments: args.slice(0, half) },
+            },
+          ],
         });
         send({ tool_calls: [{ index, function: { arguments: args.slice(half) } }] });
       });
@@ -153,7 +161,11 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
   });
   return new Promise((resolve) => {
     server.listen(port, "127.0.0.1", () =>
-      resolve({ url: `http://127.0.0.1:${server.address().port}`, requests, close: () => new Promise((r) => server.close(r)) }),
+      resolve({
+        url: `http://127.0.0.1:${server.address().port}`,
+        requests,
+        close: () => new Promise((r) => server.close(r)),
+      }),
     );
   });
 }

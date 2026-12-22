@@ -19,7 +19,7 @@ export function getCloudinaryUrl(publicId: string, options?: { width?: number; h
   if (options?.height) transforms.push(`h_${options.height}`);
   if (transforms.length > 0) transforms.push("c_fill");
 
-  const transformStr = transforms.length > 0 ? transforms.join(",") + "/" : "";
+  const transformStr = transforms.length > 0 ? `${transforms.join(",")}/` : "";
   const format = options?.format || "auto";
 
   return `https://res.cloudinary.com/${cloudName}/image/upload/${transformStr}f_${format}/${publicId}`;
