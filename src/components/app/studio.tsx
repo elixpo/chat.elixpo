@@ -233,7 +233,7 @@ export function Studio() {
               <input
                 type="range"
                 min={mode === "video" ? 2 : 10}
-                max={mode === "video" ? 10 : 120}
+                max={mode === "video" ? 10 : 60}
                 step={mode === "video" ? 1 : 5}
                 value={seconds}
                 onChange={(e) => setSeconds(Number(e.target.value))}
