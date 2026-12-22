@@ -1,7 +1,7 @@
 import { getSessionUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/server/env";
 import { errorResponse, HttpError, withUser } from "@/lib/server/http";
-import { type AssetRow, deleteAsset } from "@/lib/server/storage";
+import { type AssetRow, deleteAsset, parseRange } from "@/lib/server/storage";
 
 /** Files load for their owner, and for anyone when shown in a shared chat. */
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -18,8 +18,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!row || (row.user_id !== user?.id && !(row.shared && row.origin === "generated"))) {
       throw new HttpError(404, "That file does not exist.", "not_found");
     }
-    const range = request.headers.get("range");
-    const object = await env.MEDIA.get(row.r2_key, range ? { range: request.headers } : undefined);
+    const range = parseRange(request.headers.get("range"), row.size);
+    if (range === "invalid") {
+      return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${row.size}` } });
+    }
+    const object = await env.MEDIA.get(row.r2_key, range ? { range } : undefined);
     if (!object) throw new HttpError(404, "That file is no longer stored.", "not_found");
 
     const headers = new Headers({
@@ -32,11 +35,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (new URL(request.url).searchParams.has("download")) {
       headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(row.name)}`);
     }
-    const part = object.range as { offset?: number; length?: number } | undefined;
-    if (range && part?.length !== undefined) {
-      const start = part.offset ?? 0;
-      headers.set("Content-Range", `bytes ${start}-${start + part.length - 1}/${object.size}`);
-      headers.set("Content-Length", String(part.length));
+    if (range) {
+      headers.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${row.size}`);
+      headers.set("Content-Length", String(range.length));
       return new Response(object.body as BodyInit, { status: 206, headers });
     }
     headers.set("Content-Length", String(object.size));

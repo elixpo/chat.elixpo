@@ -34,6 +34,15 @@ const EXTENSIONS: Record<string, string> = {
 
 const baseMime = (mime: string) => mime.split(";")[0].trim().toLowerCase();
 
+/** One byte range of a file, null for the whole file, or "invalid" when it starts past the end. */
+export function parseRange(header: string | null, size: number): { offset: number; length: number } | null | "invalid" {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
+  if (!match || (!match[1] && !match[2])) return null;
+  const offset = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return offset > end ? "invalid" : { offset, length: end - offset + 1 };
+}
+
 export const kindOf = (mime: string): AssetRef["kind"] => {
   const family = baseMime(mime).split("/")[0];
   return family === "image" || family === "video" || family === "audio" ? family : "file";
