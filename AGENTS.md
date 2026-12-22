@@ -50,7 +50,8 @@ Chat, search, media, artifacts, news and podcasts in one workspace.
 
 ## Workflow Orchestration (for agents)
 
-- Read `.elixpo-context/context.md` ONCE at the start if injected into the prompt; otherwise use `Glob`/`Grep` to locate files directly. Don't `ls -R`.
+- Use `Glob`/`Grep` to locate files directly. Don't `ls -R`.
+- Triage, `@elixpoo` replies, requested reviews and merge notes run from `elixpo/agent.elixpo`. `.github/workflows/elixpoo-*.yml` are copies of its `distribution/workflows`: change them there, not here.
 - For issue work, follow `.claude/commands/respond-to-issue.md` — question vs implement vs decline.
 - For commit / push / PR, follow `.claude/commands/commit-push-pr.md`.
 - For mechanical bulk refactors (>3 files, renames, string migrations), use `python .github/scripts/apply_refactor.py` with a JSON plan on stdin — one deterministic call beats N Read+Edit roundtrips.
