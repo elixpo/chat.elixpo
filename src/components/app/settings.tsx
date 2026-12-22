@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Conversation } from "@/lib/chat/db";
 import { api, message } from "@/lib/client";
 import { useAccount } from "./app-shell";
+import { StoragePanel } from "./storage-panel";
 
 interface Settings {
   customInstructions: string;
@@ -243,6 +244,8 @@ export function SettingsView() {
           </label>
         )}
       </section>
+
+      <StoragePanel />
 
       {archived.length > 0 && (
         <section className="panel">
