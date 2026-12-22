@@ -67,46 +67,36 @@ history, and that repository stays archived.
   <img src="docs/images/studio.png" alt="The Studio, with styles on the left and recipes below the result" width="85%" />
 </p>
 
-### Built on
-
-Next.js 15 and React 19 on **Cloudflare Workers**, with **D1** for data and **KV** for cached
-feeds. Models come from **[Pollinations](https://pollinations.ai)**, and a daily job checks the
-catalogue for new and retired ones. Media is stored in **Cloudinary**. Sign-in, payments and
-email use **Elixpo Accounts**, **Elixpo Pay** and **Elixpo Mails**.
-
-| Area | Where |
-| --- | --- |
-| Agent, tools and events | `src/lib/agent`, `src/lib/chat` |
-| Chat interface | `src/components/chat` |
-| Studio, library and projects | `src/components/app`, `src/lib/studio` |
-| Model catalogue and packs | `src/lib/models` |
-| Plans and credits | `src/lib/billing` |
-| News, podcast and weather | `src/lib/pipeline`, `src/lib/weather.ts` |
-
-Read next: [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md),
-[feature comparison](docs/FEATURE_GAPS.md), [migrations](migrations/README.md),
-[going live](docs/LAUNCH.md).
-
 ### Running locally
 
 Needs Node 22.13 or later. No keys are needed: the mock answers for Pollinations and Cloudinary.
 
-```bash
-npm install
-npm run db:migrate
-npm run mock            # in a second terminal
-```
+1. Install, and create the local database:
 
-Put this in `.env.development.local`, then run `npm run dev`:
+   ```bash
+   npm install
+   npm run db:migrate
+   ```
 
-```bash
-DEV_SKIP_AUTH=true
-POLLINATIONS_BASE_URL=http://127.0.0.1:4010
-CLOUDINARY_BASE_URL=http://127.0.0.1:4010
-CLOUDINARY_CLOUD_NAME=platform
-CLOUDINARY_API_KEY=key
-CLOUDINARY_API_SECRET=platform-secret
-```
+2. Create `.env.development.local`:
+
+   ```bash
+   DEV_SKIP_AUTH=true
+   POLLINATIONS_BASE_URL=http://127.0.0.1:4010
+   CLOUDINARY_BASE_URL=http://127.0.0.1:4010
+   CLOUDINARY_CLOUD_NAME=platform
+   CLOUDINARY_API_KEY=key
+   CLOUDINARY_API_SECRET=platform-secret
+   ```
+
+3. Start the mock and the app, each in its own terminal:
+
+   ```bash
+   npm run mock
+   npm run dev
+   ```
+
+4. Open [localhost:3000](http://localhost:3000).
 
 Ask it to "search", "draw", "build an app" or "speak" to see each tool. For real models,
 copy `.env.example` to `.env.local` and fill it in.
@@ -142,62 +132,52 @@ Code extensions.
 
 ## Architecture
 
-Everything runs on **Cloudflare**. Three shared platform services back the
-ecosystem, and products are either **SSO-backed SaaS**, **standalone**, or our
-**flagship**:
-
-- **`accounts.elixpo`** - single sign-on / identity
-- **`mails.elixpo`** - shared mailing infrastructure
-- **`payouts.elixpo`** - shared payments / payouts
-
-SaaS products (Blogs, Chat, Sketch, Search) and the flagship **lixrl.com**
-all authenticate through Accounts (SSO) and share the Mail and Payouts infra.
-The public, login-free surfaces (**elixpo.com**, **falera.elixpo**, **me.elixpo**)
-are standalone. **admin.elixpo** is the operations dashboard and
-**status.elixpo** is monitoring.
+One Next.js 15 app on **Cloudflare Workers**. A message goes to the agent, which calls models and
+tools until it has an answer, and streams each step back to the browser.
 
 ```mermaid
-graph TB
-  classDef shared fill:#1d1d1d,stroke:#DEDBC8,color:#E1E0CC;
-  classDef saas fill:#141414,stroke:#9a9a9a,color:#E1E0CC;
-  classDef flag fill:#2a2410,stroke:#FFBE1E,color:#ffffff;
-  classDef solo fill:#141414,stroke:#00B4A5,color:#E1E0CC;
-  classDef ops fill:#141414,stroke:#FF5D68,color:#E1E0CC;
+flowchart LR
+  user["Browser"]
+  api["App and API<br/>Cloudflare Workers"]
+  agent["Agent"]
+  tools["Tools<br/>search, media,<br/>artifacts, memory"]
+  models["Pollinations<br/>models"]
+  db[("D1<br/>chats, projects,<br/>usage")]
+  media[("Cloudinary<br/>Elixpo's or<br/>your own")]
+  services["Elixpo Accounts,<br/>Pay and Mails"]
 
-  subgraph SHARED["Shared platform"]
-    ACC["accounts.elixpo<br/>SSO / Identity"]:::shared
-    MAIL["mails.elixpo<br/>Mail infra"]:::shared
-    PAY["payouts.elixpo<br/>Payments"]:::shared
-  end
+  user <--> api
+  api --> agent
+  agent <--> tools
+  agent --> models
+  tools --> models
+  api --> db
+  api --> media
+  api --> services
 
-  subgraph PRODUCTS["SaaS products - require login"]
-    BLOGS["blogs.elixpo"]:::saas
-    CHAT["chat.elixpo (under dev)"]:::saas
-    SKETCH["sketch.elixpo"]:::saas
-    SEARCH["search.elixpo"]:::saas
-  end
-
-  LIXRL["lixrl.com<br/>URL shortener · flagship"]:::flag
-
-  subgraph SOLO["Standalone - no login"]
-    HOME["elixpo.com"]:::solo
-    FALERA["falera.elixpo"]:::solo
-    ME["me.elixpo"]:::solo
-  end
-
-  subgraph OPS["Operations"]
-    ADMIN["admin.elixpo<br/>Dashboard"]:::ops
-    STATUS["status.elixpo<br/>Monitoring"]:::ops
-  end
-
-  BLOGS & CHAT & SKETCH & SEARCH & LIXRL --> ACC
-  BLOGS & CHAT & SKETCH & SEARCH & LIXRL --> MAIL
-  BLOGS & CHAT & SKETCH & SEARCH & LIXRL --> PAY
-  ADMIN -.- ACC
-  STATUS -.- MAIL
+  classDef ink fill:#17231b,stroke:#8b958e,color:#ffffff
+  classDef blue fill:#3f7dee,stroke:#2f62c4,color:#ffffff
+  classDef gold fill:#f3b52b,stroke:#c98f12,color:#17231b
+  classDef paper fill:#fbfbf8,stroke:#8b958e,color:#17231b
+  class user ink
+  class api,agent,tools blue
+  class models gold
+  class db,media,services paper
 ```
 
-A rendered, interactive version lives at **[elixpo.com/architecture](https://elixpo.com/architecture)**.
+| Area | Where |
+| --- | --- |
+| Agent, tools and events | `src/lib/agent`, `src/lib/chat` |
+| Chat interface | `src/components/chat` |
+| Studio, library and projects | `src/components/app`, `src/lib/studio` |
+| Model catalogue and packs | `src/lib/models` |
+| Plans and credits | `src/lib/billing` |
+| News, podcast and weather | `src/lib/pipeline`, `src/lib/weather.ts` |
+
+- **In depth:** [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md) and
+  [database migrations](migrations/README.md).
+- **Planning:** [feature comparison](docs/FEATURE_GAPS.md) and [going live](docs/LAUNCH.md).
+- **The whole ecosystem:** [elixpo.com/architecture](https://elixpo.com/architecture).
 
 ## Built by the community
 
@@ -250,8 +230,8 @@ notice board, [`NOTICE`](LICENSES/NOTICE).
 > Per-repo "exclusive" artifacts (an npm package, a VS Code extension, a hosted
 > SaaS, a paid tier) are declared here and in [`NOTICE`](LICENSES/NOTICE).
 
-**This repository:** None - it is the source for a hosted SaaS product (the
-source is MIT).
+**This repository:** no npm package, extension or separate binary. It is the source for the hosted
+Elixpo Chat service, which has a free plan and paid plans. The source is MIT.
 
 ---
 
