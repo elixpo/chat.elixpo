@@ -59,6 +59,7 @@ export async function completeSignIn(code: string, verifier: string, origin: str
   return {
     id: profile.id,
     email: profile.email,
+    username: profile.username ?? null,
     displayName: profile.displayName || profile.email.split("@")[0],
     avatarUrl: profile.avatarUrl ?? profile.avatar ?? null,
   };

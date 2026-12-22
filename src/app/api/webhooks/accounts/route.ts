@@ -34,10 +34,11 @@ export async function POST(request: Request) {
   } else if (event === "user.updated") {
     const profile = body.data ?? body;
     await env.DB.prepare(
-      "UPDATE users SET email = COALESCE(?, email), display_name = COALESCE(?, display_name), avatar_url = COALESCE(?, avatar_url) WHERE id = ?",
+      "UPDATE users SET email = COALESCE(?, email), username = COALESCE(?, username), display_name = COALESCE(?, display_name), avatar_url = COALESCE(?, avatar_url) WHERE id = ?",
     )
       .bind(
         profile.email ?? null,
+        profile.username ?? null,
         profile.display_name ?? profile.displayName ?? null,
         profile.avatar_url ?? profile.avatar ?? null,
         userId,

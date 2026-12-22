@@ -49,5 +49,5 @@ export function addUser(id = "u1") {
   world.sql
     .prepare("INSERT INTO users (id, email, display_name, created_at, last_seen_at) VALUES (?, ?, ?, 0, 0)")
     .run(id, `${id}@example.com`, id);
-  return { id, email: `${id}@example.com`, displayName: id, avatarUrl: null };
+  return { id, email: `${id}@example.com`, username: null, displayName: id, avatarUrl: null };
 }
