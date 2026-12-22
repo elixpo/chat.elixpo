@@ -40,7 +40,7 @@ export default function Page() {
         <h2>Removing your data</h2>
         <p>
           Delete a chat, file, project or memory in the app at any time. If you delete your Elixpo account, your chats,
-          files and settings here are erased too.
+          files and settings here are erased too. Files in your own Cloudinary stay there.
         </p>
         <h2>Cookies</h2>
         <p>One cookie keeps you signed in. There are no advertising cookies.</p>
