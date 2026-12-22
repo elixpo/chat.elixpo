@@ -1,16 +1,28 @@
-import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+import type { NextConfig } from "next";
 
 initOpenNextCloudflareForDev();
 
 const nextConfig: NextConfig = {
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "res.cloudinary.com" },
-      { protocol: "https", hostname: "image.pollinations.ai" },
-      { protocol: "https", hostname: "**.unsplash.com" },
-      { protocol: "https", hostname: "www.google.com" },
-    ],
+  poweredByHeader: false,
+  async redirects() {
+    return [
+      { source: "/chat", destination: "/chat/new", permanent: false },
+      { source: "/search", destination: "/chat/new", permanent: false },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self)" },
+        ],
+      },
+    ];
   },
 };
 

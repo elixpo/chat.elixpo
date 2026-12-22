@@ -1,6 +1,6 @@
-import type { News, NewsDetails, Podcast, PodcastDetails } from "./types";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { D1Database } from "@cloudflare/workers-types";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { News, NewsDetails, Podcast, PodcastDetails } from "./types";
 
 async function getDB(): Promise<D1Database> {
   const { env } = await getCloudflareContext();
@@ -10,10 +10,7 @@ async function getDB(): Promise<D1Database> {
 export async function getTodaysNews(): Promise<News | null> {
   const db = await getDB();
 
-  const statsRow = await db
-    .prepare("SELECT data FROM gen_stats WHERE key = ?")
-    .bind("news")
-    .first<{ data: string }>();
+  const statsRow = await db.prepare("SELECT data FROM gen_stats WHERE key = ?").bind("news").first<{ data: string }>();
 
   if (!statsRow) return null;
   const stats: NewsDetails = JSON.parse(statsRow.data);
@@ -30,10 +27,7 @@ export async function getTodaysNews(): Promise<News | null> {
 export async function getTodaysNewsDetails(): Promise<NewsDetails | null> {
   const db = await getDB();
 
-  const row = await db
-    .prepare("SELECT data FROM gen_stats WHERE key = ?")
-    .bind("news")
-    .first<{ data: string }>();
+  const row = await db.prepare("SELECT data FROM gen_stats WHERE key = ?").bind("news").first<{ data: string }>();
 
   if (!row) return null;
   return JSON.parse(row.data);
@@ -52,7 +46,7 @@ export async function getTodaysPodcast(): Promise<Podcast | null> {
 
   const podcastRow = await db
     .prepare(
-      "SELECT id, podcast_name, podcast_audio_url, podcast_music_url, podcast_transcript_url, podcast_thumbnail_url, podcast_banner_url, topic_source FROM podcasts WHERE id = ?"
+      "SELECT id, podcast_name, podcast_audio_url, podcast_music_url, podcast_transcript_url, podcast_thumbnail_url, podcast_banner_url, topic_source FROM podcasts WHERE id = ?",
     )
     .bind(stats.latestPodcastID)
     .first<Podcast>();
@@ -63,10 +57,7 @@ export async function getTodaysPodcast(): Promise<Podcast | null> {
 export async function getTodaysPodcastDetails(): Promise<PodcastDetails | null> {
   const db = await getDB();
 
-  const row = await db
-    .prepare("SELECT data FROM gen_stats WHERE key = ?")
-    .bind("podcast")
-    .first<{ data: string }>();
+  const row = await db.prepare("SELECT data FROM gen_stats WHERE key = ?").bind("podcast").first<{ data: string }>();
 
   if (!row) return null;
   return JSON.parse(row.data);

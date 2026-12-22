@@ -1,30 +1,27 @@
 interface CloudflareEnv {
   DB: D1Database;
   KV: KVNamespace;
-  CLOUDINARY_CLOUD_NAME: string;
-  CLOUDINARY_API_KEY: string;
-  CLOUDINARY_API_SECRET: string;
-  POLLINATIONS_API_KEY: string;
-  ELIXSEARCH_API_KEY: string;
-  CORS_ORIGIN: string;
+  ASSETS: Fetcher;
+  APP_URL?: string;
+  CORS_ORIGIN?: string;
+  POLLINATIONS_API_KEY?: string;
+  POLLINATIONS_BASE_URL?: string;
+  NEXT_PUBLIC_ELIXPO_ACCOUNTS_CLIENT_ID?: string;
+  NEXT_PUBLIC_ELIXPO_ACCOUNTS_BASE_URL?: string;
+  ELIXPO_OAUTH_CLIENT_SECRET?: string;
+  ELIXPO_ACCOUNTS_WEBHOOK_SECRET?: string;
+  ELIXPO_PAY_API_KEY?: string;
+  ELIXPO_PAY_BASE_URL?: string;
+  ELIXPO_PAY_WEBHOOK_SECRET?: string;
+  MAILS_SIGNING_SECRET?: string;
+  MAILS_WELCOME_URL?: string;
+  MAILS_PLAN_URL?: string;
+  CRON_SECRET?: string;
+  CLOUDINARY_CLOUD_NAME?: string;
+  CLOUDINARY_API_KEY?: string;
+  CLOUDINARY_API_SECRET?: string;
+  CLOUDINARY_OAUTH_CLIENT_ID?: string;
+  CLOUDINARY_OAUTH_CLIENT_SECRET?: string;
+  CLOUDINARY_CONNECTION_ENCRYPTION_KEY?: string;
+  CLOUDINARY_BASE_URL?: string;
 }
-
-declare global {
-  namespace NodeJS {
-    interface ProcessEnv {
-      DB?: D1Database;
-      KV?: KVNamespace;
-      CLOUDINARY_CLOUD_NAME?: string;
-      CLOUDINARY_API_KEY?: string;
-      CLOUDINARY_API_SECRET?: string;
-      POLLINATIONS_API_KEY?: string;
-      ELIXSEARCH_API_KEY?: string;
-      CORS_ORIGIN?: string;
-      NEXT_PUBLIC_ELIXPO_ACCOUNTS_CLIENT_ID?: string;
-      NEXT_PUBLIC_ELIXPO_ACCOUNTS_BASE_URL?: string;
-      ELIXPO_OAUTH_CLIENT_SECRET?: string;
-    }
-  }
-}
-
-export {};

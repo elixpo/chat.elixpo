@@ -66,10 +66,3 @@ export interface StructuredWeather {
   current: CurrentWeather;
   forecast: ForecastDay[];
 }
-
-export interface WeatherResponse {
-  structuredWeather: StructuredWeather;
-  aiSummary: string;
-  aiImageLink: string;
-  bannerLink: string;
-}
