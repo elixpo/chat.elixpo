@@ -1,7 +1,7 @@
 import { completeSignIn, safeNext } from "@/lib/auth/accounts";
 import { cookie, createSession, readCookie, upsertUser } from "@/lib/auth/session";
-import { sendWelcome } from "@/lib/server/mail";
 import { constantTimeEqual } from "@/lib/server/crypto";
+import { sendWelcome } from "@/lib/server/mail";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);

@@ -6,7 +6,8 @@ const DEFAULT_BASE = "https://accounts.elixpo.com";
 
 /** Only same-site paths may follow a sign-in, so `next` cannot redirect away. */
 export function safeNext(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || /^\/[\\/]/.test(value) || /[\u0000-\u001f\\]/.test(value)) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting them is the point
+  if (!value?.startsWith("/") || /^\/[\\/]/.test(value) || /[\u0000-\u001f\\]/.test(value)) {
     return "/chat/new";
   }
   return value;
@@ -31,11 +32,7 @@ export async function startSignIn(origin: string) {
 }
 
 /** Swaps the code for a profile. The Accounts tokens are dropped afterwards. */
-export async function completeSignIn(
-  code: string,
-  verifier: string,
-  origin: string,
-): Promise<SessionUser> {
+export async function completeSignIn(code: string, verifier: string, origin: string): Promise<SessionUser> {
   const env = await getEnv();
   const base = env.NEXT_PUBLIC_ELIXPO_ACCOUNTS_BASE_URL || DEFAULT_BASE;
   const tokenResponse = await fetch(`${base}/api/auth/token`, {

@@ -49,6 +49,7 @@ export const POST = withUser(async (request, user) => {
     userId: user.id,
     media: { bytes, mime },
     origin: "upload",
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point
     name: file.name.replace(/[\u0000-\u001f/\\]/g, "_").slice(0, 160) || "file",
     projectId: typeof projectId === "string" ? projectId : null,
     textContent,

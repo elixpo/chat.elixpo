@@ -3,14 +3,7 @@
  * imports, so the worker, the tests and scripts/sync-models.mjs all share them.
  */
 
-export type ModelCategory =
-  | "text"
-  | "image"
-  | "video"
-  | "audio"
-  | "realtime"
-  | "embedding"
-  | "3d";
+export type ModelCategory = "text" | "image" | "video" | "audio" | "realtime" | "embedding" | "3d";
 
 export type Health = "healthy" | "degraded" | "down" | "unknown";
 
@@ -35,15 +28,7 @@ export interface CatalogModel {
   addedAt: number;
 }
 
-const CATEGORIES = new Set<string>([
-  "text",
-  "image",
-  "video",
-  "audio",
-  "realtime",
-  "embedding",
-  "3d",
-]);
+const CATEGORIES = new Set<string>(["text", "image", "video", "audio", "realtime", "embedding", "3d"]);
 
 type Raw = Record<string, any>;
 

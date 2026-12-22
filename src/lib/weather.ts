@@ -31,15 +31,11 @@ const WEATHER_CODES: Record<number, string> = {
   99: "Thunderstorm with heavy hail",
 };
 
-export async function getStructuredWeather(
-  lat: number,
-  lon: number,
-  city: string
-): Promise<StructuredWeather | null> {
+export async function getStructuredWeather(lat: number, lon: number, city: string): Promise<StructuredWeather | null> {
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&daily=temperature_2m_max,temperature_2m_min,weathercode&current_weather=true&timezone=auto`;
     const res = await fetch(url);
-    const data = await res.json() as {
+    const data = (await res.json()) as {
       current_weather: any;
       daily: any;
     };

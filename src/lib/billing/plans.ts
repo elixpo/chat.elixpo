@@ -45,12 +45,7 @@ export const PLANS: Record<PlanId, Plan> = {
     packs: ["quick", "balanced", "deep", "code"],
     video: true,
     price: { usd: { month: 19, year: 180 }, inr: { month: 1499, year: 14390 } },
-    features: [
-      "500 credits a day",
-      "Deep and Code packs",
-      "Video generation",
-      "Everything in Free",
-    ],
+    features: ["500 credits a day", "Deep and Code packs", "Video generation", "Everything in Free"],
   },
   max: {
     id: "max",
@@ -64,8 +59,7 @@ export const PLANS: Record<PlanId, Plan> = {
   },
 };
 
-export const isPlanId = (value: unknown): value is PlanId =>
-  typeof value === "string" && value in PLANS;
+export const isPlanId = (value: unknown): value is PlanId => typeof value === "string" && value in PLANS;
 
 export interface Usage {
   inputTokens?: number;
@@ -94,8 +88,7 @@ export function costInPollen(model: CatalogModel, usage: Usage): number {
   }
   if (usage.seconds) {
     pollen +=
-      usage.seconds *
-      (price("completionVideoSeconds") + price("completionAudioSeconds") + price("promptAudioSeconds"));
+      usage.seconds * (price("completionVideoSeconds") + price("completionAudioSeconds") + price("promptAudioSeconds"));
   }
   if (usage.characters) pollen += usage.characters * price("completionAudioTokens");
   return pollen;

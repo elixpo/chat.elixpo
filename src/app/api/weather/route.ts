@@ -1,5 +1,5 @@
 import { getCached, setCache } from "@/lib/kv";
-import { HttpError, errorResponse, json } from "@/lib/server/http";
+import { errorResponse, HttpError, json } from "@/lib/server/http";
 import type { StructuredWeather } from "@/lib/types";
 import { getStructuredWeather } from "@/lib/weather";
 

@@ -54,14 +54,7 @@ export const PACKS: Record<PackId, Pack> = {
   },
 };
 
-export type MediaTask =
-  | "search"
-  | "image"
-  | "edit"
-  | "video"
-  | "speech"
-  | "music"
-  | "transcription";
+export type MediaTask = "search" | "image" | "edit" | "video" | "speech" | "music" | "transcription";
 
 export const MEDIA_ROUTES: Record<MediaTask, string[]> = {
   search: ["perplexity/sonar", "google/gemini-2.5-flash-lite:search"],
@@ -73,16 +66,12 @@ export const MEDIA_ROUTES: Record<MediaTask, string[]> = {
   transcription: ["openai/whisper-large-v3", "openai/whisper-large-v3-turbo"],
 };
 
-export const isPackId = (value: unknown): value is PackId =>
-  typeof value === "string" && value in PACKS;
+export const isPackId = (value: unknown): value is PackId => typeof value === "string" && value in PACKS;
 
 /** Usable candidates in order: healthy or unknown first, degraded after, down never. */
 export function resolveRoute(models: CatalogModel[], candidates: string[]): CatalogModel[] {
   const found = candidates
     .map((id) => findModel(models, id))
     .filter((m): m is CatalogModel => Boolean(m) && m?.health !== "down");
-  return [
-    ...found.filter((m) => m.health !== "degraded"),
-    ...found.filter((m) => m.health === "degraded"),
-  ];
+  return [...found.filter((m) => m.health !== "degraded"), ...found.filter((m) => m.health === "degraded")];
 }

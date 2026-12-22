@@ -69,10 +69,7 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
         ? [...parts.slice(0, -1), { ...last, text: last.text + event.text }]
         : [...parts, { type: event.type, text: event.text }];
     case "tool_started":
-      return [
-        ...parts,
-        { type: "tool", id: event.id, name: event.name, detail: event.detail, state: "running" },
-      ];
+      return [...parts, { type: "tool", id: event.id, name: event.name, detail: event.detail, state: "running" }];
     case "tool_finished":
       return parts.map((part) =>
         part.type === "tool" && part.id === event.id

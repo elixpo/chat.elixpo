@@ -1,10 +1,10 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { nanoid } from "nanoid";
 import { buildHistory, systemPrompt } from "@/lib/agent/context";
-import { type AgentEvent, type FinishReason, type Part, applyEvent, partsToText } from "@/lib/agent/events";
+import { type AgentEvent, applyEvent, type FinishReason, type Part, partsToText } from "@/lib/agent/events";
 import { runTurn } from "@/lib/agent/harness";
-import { ProviderError, complete, withFallback } from "@/lib/agent/pollinations";
-import { type ToolContext, learnUrls } from "@/lib/agent/tools";
+import { complete, ProviderError, withFallback } from "@/lib/agent/pollinations";
+import { learnUrls, type ToolContext } from "@/lib/agent/tools";
 import type { SessionUser } from "@/lib/auth/session";
 import { getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import { PACKS, type PackId } from "@/lib/models/packs";
@@ -45,7 +45,11 @@ async function writeTitle(userId: string, question: string, signal: AbortSignal)
       complete(
         m,
         [
-          { role: "system", content: "Write a title of 2 to 6 words for a chat that starts with this message. Reply with the title only." },
+          {
+            role: "system",
+            content:
+              "Write a title of 2 to 6 words for a chat that starts with this message. Reply with the title only.",
+          },
           { role: "user", content: question.slice(0, 2000) },
         ],
         signal,

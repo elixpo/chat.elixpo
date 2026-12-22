@@ -1,7 +1,8 @@
 // The Worker entry: serves the OpenNext app and runs its scheduled work.
-// @ts-ignore Written by the OpenNext build.
+// @ts-expect-error Written by the OpenNext build.
 import app from "../.open-next/worker.js";
-// @ts-ignore Durable Object classes OpenNext's cache needs exported.
+
+// @ts-expect-error Durable Object classes OpenNext's cache needs exported.
 export * from "../.open-next/worker.js";
 
 export default {

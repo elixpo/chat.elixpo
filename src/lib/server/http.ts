@@ -1,4 +1,4 @@
-import { type SessionUser, getSessionUser } from "@/lib/auth/session";
+import { getSessionUser, type SessionUser } from "@/lib/auth/session";
 import { getDb } from "./env";
 
 /** An error whose message is safe to show to the caller. */
@@ -19,10 +19,7 @@ export function errorResponse(error: unknown): Response {
     return json({ error: { code: error.code, message: error.message } }, { status: error.status });
   }
   console.error(error);
-  return json(
-    { error: { code: "internal", message: "Something went wrong. Try again." } },
-    { status: 500 },
-  );
+  return json({ error: { code: "internal", message: "Something went wrong. Try again." } }, { status: 500 });
 }
 
 type Params = Record<string, string>;

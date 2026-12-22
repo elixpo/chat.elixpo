@@ -8,7 +8,7 @@ assets = { directory = ".open-next/assets", binding = "ASSETS" }
 CORS_ORIGIN = "https://chat.elixpo.com"
 APP_URL = "https://chat.elixpo.com"
 
-# Refreshes the model catalogue (see src/lib/models/sync.ts).
+# Refreshes the model catalogue (see src/lib/models/registry.ts).
 [triggers]
 crons = ["17 */6 * * *"]
 

@@ -8,16 +8,16 @@ import { ARTIFACT_KINDS, createArtifact, getArtifact, updateArtifact } from "./a
 import type { AgentEvent, ArtifactRef, Source } from "./events";
 import {
   type Aspect,
+  isAspect,
   type MadeAsset,
   type MediaContext,
-  isAspect,
   makeEdit,
   makeImage,
   makeMusic,
   makeSpeech,
   makeVideo,
 } from "./media";
-import { type ToolSchema, complete, withFallback } from "./pollinations";
+import { complete, type ToolSchema, withFallback } from "./pollinations";
 import { readPage } from "./web";
 
 export interface ToolContext extends MediaContext {
@@ -126,7 +126,14 @@ export const TOOLS: Tool[] = [
       const query = str(args, "query", 400);
       await requireCredits(ctx.userId, ctx.plan, 2);
       const { model, value } = await withFallback(await modelsForTask("search"), (m) =>
-        complete(m, [{ role: "system", content: SEARCH_PROMPT }, { role: "user", content: query }], ctx.signal),
+        complete(
+          m,
+          [
+            { role: "system", content: SEARCH_PROMPT },
+            { role: "user", content: query },
+          ],
+          ctx.signal,
+        ),
       );
       ctx.addCredits(
         await recordUsage({ userId: ctx.userId, kind: "search", model, usage: value.usage, runId: ctx.runId }),
@@ -225,16 +232,14 @@ export const TOOLS: Tool[] = [
     parameters: object({ text: { type: "string" } }, ["text"]),
     parallel: true,
     detail: (a) => String(a.text ?? "").slice(0, 120),
-    run: async (args, ctx) =>
-      made(await makeSpeech(ctx, { text: str(args, "text", 4000) }), ctx, "a spoken recording"),
+    run: async (args, ctx) => made(await makeSpeech(ctx, { text: str(args, "text", 4000) }), ctx, "a spoken recording"),
   },
   {
     name: "generate_music",
     description: "Create a short piece of music from a description of genre, mood and instruments.",
-    parameters: object(
-      { prompt: { type: "string" }, seconds: { type: "integer", minimum: 5, maximum: 60 } },
-      ["prompt"],
-    ),
+    parameters: object({ prompt: { type: "string" }, seconds: { type: "integer", minimum: 5, maximum: 60 } }, [
+      "prompt",
+    ]),
     parallel: true,
     detail: (a) => String(a.prompt ?? ""),
     run: async (args, ctx) =>
@@ -339,12 +344,10 @@ export const TOOLS: Tool[] = [
   },
 ];
 
-export const toolsFor = (ctx: ToolContext): Tool[] =>
-  TOOLS.filter((tool) => tool.available?.(ctx) ?? true);
+export const toolsFor = (ctx: ToolContext): Tool[] => TOOLS.filter((tool) => tool.available?.(ctx) ?? true);
 
 export const toolSchemas = (tools: Tool[]): ToolSchema[] =>
   tools.map(({ name, description, parameters }) => ({
     type: "function",
     function: { name, description, parameters },
   }));
-

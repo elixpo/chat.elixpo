@@ -2,7 +2,7 @@ import { nanoid } from "nanoid";
 import type { CatalogModel } from "@/lib/models/catalog";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
-import { type Plan, PLANS, type Usage, creditsFor, isPlanId } from "./plans";
+import { creditsFor, isPlanId, PLANS, type Plan, type Usage } from "./plans";
 
 export type UsageKind = "text" | "search" | "image" | "video" | "audio" | "transcription";
 
@@ -15,9 +15,7 @@ export async function getPlan(userId: string): Promise<Plan & { expiresAt: strin
     .first<{ tier: string; active: number; expires_at: string | null }>();
   const expires = row?.expires_at ? Date.parse(row.expires_at.replace(" ", "T")) : null;
   const live = row?.active && (expires === null || expires > Date.now()) && isPlanId(row.tier);
-  return live
-    ? { ...PLANS[row.tier as Plan["id"]], expiresAt: row.expires_at }
-    : { ...PLANS.free, expiresAt: null };
+  return live ? { ...PLANS[row.tier as Plan["id"]], expiresAt: row.expires_at } : { ...PLANS.free, expiresAt: null };
 }
 
 export async function creditsUsedToday(userId: string): Promise<number> {

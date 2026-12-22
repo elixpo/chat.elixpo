@@ -1,11 +1,5 @@
 import { getDb, getEnv } from "@/lib/server/env";
-import {
-  type CatalogModel,
-  type ModelChange,
-  diffCatalog,
-  findModel,
-  parseCatalog,
-} from "./catalog";
+import { type CatalogModel, diffCatalog, findModel, type ModelChange, parseCatalog } from "./catalog";
 import { MEDIA_ROUTES, type MediaTask, PACKS, type PackId, resolveRoute } from "./packs";
 import snapshot from "./snapshot.json";
 
@@ -68,13 +62,9 @@ export async function refreshModels(): Promise<{ total: number; changes: ModelCh
      ON CONFLICT (id) DO UPDATE SET category = ?2, title = ?3, publisher = ?4, data = ?5,
        health = ?6, last_seen = ?7, retired_at = NULL`,
   );
-  const log = env.DB.prepare(
-    "INSERT INTO model_changes (model_id, change, detail, seen_at) VALUES (?, ?, ?, ?)",
-  );
+  const log = env.DB.prepare("INSERT INTO model_changes (model_id, change, detail, seen_at) VALUES (?, ?, ?, ?)");
   const statements = [
-    ...live.map((m) =>
-      upsert.bind(m.id, m.category, m.title, m.publisher, JSON.stringify(m), m.health, now),
-    ),
+    ...live.map((m) => upsert.bind(m.id, m.category, m.title, m.publisher, JSON.stringify(m), m.health, now)),
     env.DB.prepare("UPDATE models SET retired_at = ? WHERE last_seen < ? AND retired_at IS NULL").bind(now, now),
     ...changes.map((c) => log.bind(c.modelId, c.change, c.detail, now)),
   ];

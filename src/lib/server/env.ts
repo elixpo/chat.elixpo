@@ -4,8 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 export async function getEnv(): Promise<CloudflareEnv> {
   const { env } = await getCloudflareContext({ async: true });
   return new Proxy(env as CloudflareEnv, {
-    get: (target, key: string) =>
-      (target as unknown as Record<string, unknown>)[key] ?? process.env[key],
+    get: (target, key: string) => (target as unknown as Record<string, unknown>)[key] ?? process.env[key],
   });
 }
 

@@ -76,8 +76,7 @@ export async function updateArtifact(
   change: { content?: string; oldText?: string; newText?: string; title?: string },
 ): Promise<ArtifactRef> {
   const current = await getArtifact(userId, id);
-  const content =
-    change.content ?? replaceOnce(current.content, change.oldText ?? "", change.newText ?? "");
+  const content = change.content ?? replaceOnce(current.content, change.oldText ?? "", change.newText ?? "");
   const db = await getDb();
   const version = current.version + 1;
   const title = change.title || current.title;
@@ -91,4 +90,17 @@ export async function updateArtifact(
       .bind(version, title, now, id),
   ]);
   return { id, title, kind: current.kind, language: current.language, version };
+}
+
+/** Every artifact of a shared chat at its latest version. Call only after checking the share. */
+export async function getArtifactsForShare(conversationId: string) {
+  const { results } = await (await getDb())
+    .prepare(
+      `SELECT a.id, a.title, a.kind, a.language, a.version, v.content FROM artifacts a
+         JOIN artifact_versions v ON v.artifact_id = a.id AND v.version = a.version
+        WHERE a.conversation_id = ?`,
+    )
+    .bind(conversationId)
+    .all<ArtifactRef & { content: string }>();
+  return results;
 }

@@ -1,19 +1,12 @@
+import { creditsFor, type Plan, type Usage } from "@/lib/billing/plans";
 import type { UsageKind } from "@/lib/billing/usage";
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
-import { type Plan, type Usage, creditsFor } from "@/lib/billing/plans";
 import type { CatalogModel } from "@/lib/models/catalog";
 import type { MediaTask } from "@/lib/models/packs";
 import { modelsForTask } from "@/lib/models/registry";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, getAssets, readMedia, saveAsset } from "@/lib/server/storage";
-import {
-  type Media,
-  editImage,
-  generateAudio,
-  generateImage,
-  generateVideo,
-  withFallback,
-} from "./pollinations";
+import { editImage, generateAudio, generateImage, generateVideo, type Media, withFallback } from "./pollinations";
 
 /** Who is asking and where the result belongs. Shared by the agent and Studio. */
 export interface MediaContext {
@@ -31,8 +24,7 @@ export const ASPECTS = {
   portrait: [768, 1344],
 } as const;
 export type Aspect = keyof typeof ASPECTS;
-export const isAspect = (value: unknown): value is Aspect =>
-  typeof value === "string" && value in ASPECTS;
+export const isAspect = (value: unknown): value is Aspect => typeof value === "string" && value in ASPECTS;
 
 export interface MadeAsset {
   row: AssetRow;
@@ -107,9 +99,7 @@ export async function makeEdit(
   if (!rows.length || rows.some((row) => row.kind !== "image")) {
     throw new HttpError(400, "Editing needs at least one image.", "bad_request");
   }
-  const images = await Promise.all(
-    rows.map(async (row) => ({ media: await readMedia(row), name: row.name })),
-  );
+  const images = await Promise.all(rows.map(async (row) => ({ media: await readMedia(row), name: row.name })));
   return make(ctx, {
     task: "edit",
     kind: "image",
@@ -130,9 +120,7 @@ export async function makeVideo(
     throw new HttpError(402, "Video is part of the Pro and Max plans.", "upgrade_required");
   }
   const seconds = Math.min(10, Math.max(2, Math.round(options.seconds)));
-  const frame = options.frameId
-    ? await readMedia((await getAssets(ctx.userId, [options.frameId]))[0])
-    : undefined;
+  const frame = options.frameId ? await readMedia((await getAssets(ctx.userId, [options.frameId]))[0]) : undefined;
   const aspectRatio = { square: "1:1", landscape: "16:9", portrait: "9:16" }[options.aspect];
   return make(ctx, {
     task: "video",

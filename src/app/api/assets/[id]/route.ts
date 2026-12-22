@@ -1,6 +1,6 @@
 import { getSessionUser } from "@/lib/auth/session";
 import { getEnv } from "@/lib/server/env";
-import { HttpError, errorResponse, withUser } from "@/lib/server/http";
+import { errorResponse, HttpError, withUser } from "@/lib/server/http";
 import { type AssetRow, deleteAsset } from "@/lib/server/storage";
 
 /** Files load for their owner, and for anyone when shown in a shared chat. */

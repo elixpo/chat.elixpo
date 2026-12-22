@@ -1,9 +1,7 @@
 import type { CatalogModel } from "@/lib/models/catalog";
 import { getEnv } from "@/lib/server/env";
 
-export type ContentPart =
-  | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
 export interface ToolCall {
   id: string;
@@ -50,10 +48,7 @@ function describe(status: number): string {
   return "The model service could not handle this request.";
 }
 
-export async function pollinations(
-  path: string,
-  init: RequestInit & { signal?: AbortSignal },
-): Promise<Response> {
+export async function pollinations(path: string, init: RequestInit & { signal?: AbortSignal }): Promise<Response> {
   const env = await getEnv();
   const base = env.POLLINATIONS_BASE_URL || "https://gen.pollinations.ai";
   const headers = new Headers(init.headers);

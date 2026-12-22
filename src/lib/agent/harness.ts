@@ -3,7 +3,7 @@ import type { CatalogModel } from "@/lib/models/catalog";
 import type { Pack } from "@/lib/models/packs";
 import { HttpError } from "@/lib/server/http";
 import type { AgentEvent, FinishReason } from "./events";
-import { type ChatMessage, type ChatResult, ProviderError, type ToolCall, streamChat } from "./pollinations";
+import { type ChatMessage, type ChatResult, ProviderError, streamChat, type ToolCall } from "./pollinations";
 import { type Tool, type ToolContext, ToolInputError, toolSchemas, toolsFor } from "./tools";
 
 export interface TurnSummary {
@@ -124,8 +124,7 @@ async function runTools(
   const execute = async (call: ToolCall) => {
     outputs.set(call.id, await runTool(call, tools, context, emit));
   };
-  const isParallel = (call: ToolCall) =>
-    tools.find((tool) => tool.name === call.function.name)?.parallel ?? true;
+  const isParallel = (call: ToolCall) => tools.find((tool) => tool.name === call.function.name)?.parallel ?? true;
 
   await Promise.all(calls.filter(isParallel).map(execute));
   for (const call of calls.filter((c) => !isParallel(c))) await execute(call);
@@ -168,8 +167,7 @@ async function runTool(
     return result.output.slice(0, MAX_TOOL_OUTPUT);
   } catch (error) {
     if (context.signal.aborted) throw error;
-    const known =
-      error instanceof ToolInputError || error instanceof HttpError || error instanceof ProviderError;
+    const known = error instanceof ToolInputError || error instanceof HttpError || error instanceof ProviderError;
     if (!known) console.error(`Tool ${name} failed`, error);
     const reason = known ? (error as Error).message : "The tool failed.";
     emit({ type: "tool_finished", id: call.id, name, success: false, detail: reason });

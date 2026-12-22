@@ -56,7 +56,9 @@ export function systemPrompt(input: {
 function producedNote(parts: Part[]): string {
   const notes = parts.flatMap((part) => {
     if (part.type === "asset") {
-      return [`[${part.asset.kind} asset_id=${part.asset.id}${part.asset.prompt ? `: ${part.asset.prompt.slice(0, 200)}` : ""}]`];
+      return [
+        `[${part.asset.kind} asset_id=${part.asset.id}${part.asset.prompt ? `: ${part.asset.prompt.slice(0, 200)}` : ""}]`,
+      ];
     }
     if (part.type === "artifact") {
       return [`[artifact ${part.artifact.id} "${part.artifact.title}" version ${part.artifact.version}]`];

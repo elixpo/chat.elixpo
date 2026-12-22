@@ -19,8 +19,7 @@ const DEV_USER: SessionUser = {
 };
 
 /** The local sign-in bypass can never switch on in a production build. */
-const devBypass = () =>
-  process.env.NODE_ENV !== "production" && process.env.DEV_SKIP_AUTH === "true";
+const devBypass = () => process.env.NODE_ENV !== "production" && process.env.DEV_SKIP_AUTH === "true";
 
 export function readCookie(header: string | null, name: string): string | null {
   for (const part of header?.split(";") ?? []) {
@@ -57,9 +56,7 @@ export async function createSession(userId: string, secure: boolean): Promise<st
   await db.batch([
     db.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(now),
     db
-      .prepare(
-        "INSERT INTO auth_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-      )
+      .prepare("INSERT INTO auth_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
       .bind(await sha256Hex(token), userId, now, now + LIFETIME_SECONDS * 1000),
   ]);
   return cookie(COOKIE, token, LIFETIME_SECONDS, secure);
