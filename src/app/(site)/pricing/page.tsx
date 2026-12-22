@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Plans } from "@/components/site/plans";
 
-export const metadata: Metadata = { title: "Pricing", description: "Free, Pro and Max plans for Elixpo Chat." };
+export const metadata: Metadata = { title: "Pricing", description: "Free, Plus, Pro and Max plans for Elixpo Chat." };
 
 export default function Page() {
   return (

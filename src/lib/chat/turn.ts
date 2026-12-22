@@ -67,7 +67,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
   const pack = PACKS[request.pack];
   const plan = await getPlan(user.id);
   if (!plan.packs.includes(pack.id)) {
-    throw new HttpError(402, `The ${pack.name} pack is part of the Pro and Max plans.`, "upgrade_required");
+    throw new HttpError(402, `The ${pack.name} pack needs a higher plan.`, "upgrade_required");
   }
   await requireCredits(user.id, plan);
   const models = await modelsForPack(pack.id);
