@@ -5,7 +5,7 @@ import type { CatalogModel } from "@/lib/models/catalog";
 import type { MediaTask } from "@/lib/models/packs";
 import { modelsForTask } from "@/lib/models/registry";
 import { HttpError } from "@/lib/server/http";
-import { type AssetRow, getAssets, readMedia, saveAsset } from "@/lib/server/storage";
+import { type AssetRow, getAssets, readMedia, saveAsset, storageTarget } from "@/lib/server/storage";
 import { editImage, generateAudio, generateImage, generateVideo, type Media, withFallback } from "./pollinations";
 
 /** Who is asking and where the result belongs. Shared by the agent and Studio. */
@@ -52,6 +52,8 @@ async function make(
   if (!candidates.length) throw new HttpError(503, "No model is available for this right now.");
   // Hold the dearest candidate's price, since a fallback may be the one that runs.
   await requireCredits(ctx.userId, ctx.plan, Math.max(...candidates.map((m) => creditsFor(m, job.usage))));
+  // Checked first, so a broken storage connection fails before any credits are spent.
+  const target = await storageTarget(ctx.userId);
   const { model, value } = await withFallback(candidates, job.run);
   const credits = await recordUsage({
     userId: ctx.userId,
@@ -64,6 +66,7 @@ async function make(
     userId: ctx.userId,
     media: value,
     origin: "generated",
+    target,
     conversationId: ctx.conversationId,
     projectId: ctx.projectId,
     prompt: job.prompt,

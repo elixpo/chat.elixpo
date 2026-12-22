@@ -1,7 +1,7 @@
 import { HttpError } from "./http";
 
 const MB = 1024 * 1024;
-const LIMITS = { image: 10 * MB, audio: 25 * MB, text: 2 * MB };
+const LIMITS = { image: 10 * MB, audio: 25 * MB, text: MB };
 const TEXT_EXTENSIONS =
   /\.(txt|md|mdx|csv|tsv|json|jsonl|ya?ml|toml|xml|html?|css|scss|js|mjs|cjs|jsx|ts|tsx|py|rs|go|java|kt|swift|c|h|cc|cpp|hpp|cs|rb|php|sh|sql|r|lua|tex|log|ini|conf)$/i;
 

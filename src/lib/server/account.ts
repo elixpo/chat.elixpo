@@ -1,14 +1,17 @@
+import { destroyFolder } from "./cloudinary";
+import { disconnect } from "./cloudinary-connection";
 import { getEnv } from "./env";
+import { userFolder } from "./storage";
 
 /** Erases everything held for a user: files first, then every row. */
 export async function eraseUser(userId: string): Promise<void> {
   const env = await getEnv();
-  let cursor: string | undefined;
-  do {
-    const page = await env.MEDIA.list({ prefix: `${userId}/`, cursor });
-    if (page.objects.length) await env.MEDIA.delete(page.objects.map((o) => o.key));
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
+  const stored = await env.DB.prepare("SELECT 1 FROM assets WHERE user_id = ? AND storage = 'platform' LIMIT 1")
+    .bind(userId)
+    .first();
+  if (stored) await destroyFolder(`${userFolder(userId)}/`);
+  // Files in the person's own Cloudinary are theirs; only our access to them ends.
+  await disconnect(userId);
 
   const byUser = (table: string) => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId);
   await env.DB.batch([

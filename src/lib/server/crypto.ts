@@ -56,3 +56,33 @@ export async function verifyWebhook(
     .map((part) => part.trim().replace(/^sha256=/, ""))
     .some((candidate) => constantTimeEqual(candidate, expected));
 }
+
+const fromBase64Url = (value: string) =>
+  Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+async function secretKey(secret: string): Promise<CryptoKey> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+  return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+/** AES-GCM. `owner` is authenticated too, so a value copied to another row does not decrypt. */
+export async function encryptSecret(secret: string, value: string, owner: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: encoder.encode(owner) },
+    await secretKey(secret),
+    encoder.encode(value),
+  );
+  return `v1.${base64Url(iv)}.${base64Url(new Uint8Array(sealed))}`;
+}
+
+export async function decryptSecret(secret: string, sealed: string, owner: string): Promise<string> {
+  const [version, iv, data] = sealed.split(".");
+  if (version !== "v1" || !iv || !data) throw new Error("Unknown encrypted value");
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: fromBase64Url(iv), additionalData: encoder.encode(owner) },
+    await secretKey(secret),
+    fromBase64Url(data),
+  );
+  return new TextDecoder().decode(plain);
+}

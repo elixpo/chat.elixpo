@@ -21,8 +21,3 @@ migrations_dir = "migrations"
 [[kv_namespaces]]
 binding = "KV"
 id = "cec2921bc4e645efa43ecdd8b0db9796"
-
-# Uploads and generated media. Create once: wrangler r2 bucket create elixpochat-media
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "elixpochat-media"

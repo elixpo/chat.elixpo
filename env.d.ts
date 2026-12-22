@@ -1,7 +1,6 @@
 interface CloudflareEnv {
   DB: D1Database;
   KV: KVNamespace;
-  MEDIA: R2Bucket;
   ASSETS: Fetcher;
   APP_URL?: string;
   CORS_ORIGIN?: string;
@@ -19,4 +18,11 @@ interface CloudflareEnv {
   MAILS_WELCOME_URL?: string;
   MAILS_PLAN_URL?: string;
   CRON_SECRET?: string;
+  CLOUDINARY_CLOUD_NAME?: string;
+  CLOUDINARY_API_KEY?: string;
+  CLOUDINARY_API_SECRET?: string;
+  CLOUDINARY_OAUTH_CLIENT_ID?: string;
+  CLOUDINARY_OAUTH_CLIENT_SECRET?: string;
+  CLOUDINARY_CONNECTION_ENCRYPTION_KEY?: string;
+  CLOUDINARY_BASE_URL?: string;
 }
