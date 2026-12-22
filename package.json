@@ -24,6 +24,7 @@
     "dotenv": "^16.4.0",
     "framer-motion": "^12.38.0",
     "gsap": "^3.14.2",
+    "jose": "^6.3.1",
     "lucide-react": "^1.8.0",
     "marked": "^15.0.0",
     "motion": "^12.42.2",
@@ -36,15 +37,18 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@cloudflare/workers-types": "^4.20250327.0",
     "@opennextjs/cloudflare": "^1.0.0",
     "@tailwindcss/postcss": "^4.1.0",
+    "@types/marked": "^5.0.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.184.1",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.14.0"
   }
 }

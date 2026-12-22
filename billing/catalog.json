@@ -1,0 +1,30 @@
+{
+  "app": {
+    "homepage_url": "https://chat.elixpo.com",
+    "pricing_url": "https://chat.elixpo.com/pricing"
+  },
+  "products": [
+    {
+      "tier": "pro",
+      "name": "Elixpo Chat Pro",
+      "description": "500 credits a day, the Deep and Code packs, and video generation.",
+      "prices": [
+        { "nickname": "India monthly", "currency": "INR", "unit_amount": 149900, "interval": "month", "region": "IN" },
+        { "nickname": "India yearly", "currency": "INR", "unit_amount": 1439000, "interval": "year", "region": "IN" },
+        { "nickname": "Global monthly", "currency": "USD", "unit_amount": 1900, "interval": "month" },
+        { "nickname": "Global yearly", "currency": "USD", "unit_amount": 18000, "interval": "year" }
+      ]
+    },
+    {
+      "tier": "max",
+      "name": "Elixpo Chat Max",
+      "description": "1,300 credits a day and everything in Pro.",
+      "prices": [
+        { "nickname": "India monthly", "currency": "INR", "unit_amount": 399900, "interval": "month", "region": "IN" },
+        { "nickname": "India yearly", "currency": "INR", "unit_amount": 3839000, "interval": "year", "region": "IN" },
+        { "nickname": "Global monthly", "currency": "USD", "unit_amount": 4900, "interval": "month" },
+        { "nickname": "Global yearly", "currency": "USD", "unit_amount": 46800, "interval": "year" }
+      ]
+    }
+  ]
+}
