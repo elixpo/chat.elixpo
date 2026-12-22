@@ -1,2 +1,2 @@
--- SQLite doesn't support DROP COLUMN before 3.35.0
--- This is a no-op placeholder
+ALTER TABLE podcasts DROP COLUMN podcast_music_url;
+ALTER TABLE podcasts DROP COLUMN podcast_thumbnail_url;
