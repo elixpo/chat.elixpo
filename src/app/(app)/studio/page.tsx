@@ -1,6 +1,10 @@
 import { Studio } from "@/components/app/studio";
 
 export const metadata = { title: "Studio" };
-export default function Page() {
-  return <Studio />;
+
+type Props = { searchParams: Promise<{ mode?: string }> };
+
+export default async function Page({ searchParams }: Props) {
+  const { mode } = await searchParams;
+  return <Studio key={mode} start={mode} />;
 }

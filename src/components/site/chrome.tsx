@@ -13,23 +13,6 @@ export function Brand({ href = "/" }: { href?: string }) {
   );
 }
 
-export function SiteHeader() {
-  return (
-    <header className="site-header">
-      <Brand />
-      <nav aria-label="Primary navigation">
-        <Link href="/models">Models</Link>
-        <Link href="/news">News</Link>
-        <Link href="/podcast">Podcast</Link>
-        <Link href="/pricing">Pricing</Link>
-        <Link className="portal-link" href="/chat/new">
-          Open chat
-        </Link>
-      </nav>
-    </header>
-  );
-}
-
 export function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -41,6 +24,9 @@ export function SiteFooter() {
         </div>
       </div>
       <nav aria-label="Footer">
+        <Link href="/studio">Studio</Link>
+        <Link href="/models">Models</Link>
+        <Link href="/pricing">Pricing</Link>
         <Link href="/discover">Weather</Link>
         <Link href="/privacy">Privacy</Link>
         <a href="https://research.elixpo.com">Research</a>

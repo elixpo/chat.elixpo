@@ -87,6 +87,15 @@ export function ChatView({
     [messages, pack, send],
   );
 
+  // Sends what was typed on the home page. The mark lives in this tab's own storage, so a
+  // link from another site can fill the box but never send.
+  useEffect(() => {
+    if (!account || !initialText || sessionStorage.getItem("send-now") !== initialText) return;
+    sessionStorage.removeItem("send-now");
+    setStarter((s) => ({ text: "", key: s.key + 1 }));
+    send({ text: initialText, pack: account.packs.includes(pack) ? pack : "balanced" });
+  }, [account, initialText, pack, send]);
+
   const composer = (
     <Composer
       key={starter.key}
