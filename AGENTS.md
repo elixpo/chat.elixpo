@@ -4,7 +4,7 @@ Chat, search, media, artifacts, news and podcasts in one workspace.
 
 ## Architecture
 
-- **Runtime**: Next.js 15 App Router on Cloudflare Workers through OpenNext. D1 for data, KV for cached feeds, Cloudinary for media.
+- **Runtime**: Next.js 16 App Router on Cloudflare Workers through OpenNext. D1 for data, KV for cached feeds, Cloudinary for media.
 - **Language**: TypeScript, React 19, plain CSS in `src/app/global.css`. The news pipeline is JavaScript run by Node.
 - **Models**: Pollinations only, through `src/lib/agent/pollinations.ts`.
 - **More**: `docs/ARCHITECTURE.md`, `docs/STORAGE.md`.

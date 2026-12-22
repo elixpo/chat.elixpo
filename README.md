@@ -132,7 +132,7 @@ Code extensions.
 
 ## Architecture
 
-One Next.js 15 app on **Cloudflare Workers**. A message goes to the agent, which calls models and
+One Next.js 16 app on **Cloudflare Workers**. A message goes to the agent, which calls models and
 tools until it has an answer, and streams each step back to the browser.
 
 ```mermaid
