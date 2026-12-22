@@ -44,7 +44,7 @@ async function make(
     run: (model: CatalogModel) => Promise<Media>;
   },
 ): Promise<MadeAsset> {
-  const route = await modelsForTask(job.task, job.model);
+  const route = await modelsForTask(job.task, job.model, ctx.plan.video);
   if (job.model && (!route[0] || !job.accepts(route[0]))) {
     throw new HttpError(400, "That model cannot do this. Choose another one.", "bad_model");
   }

@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type AgentEvent, type AssetRef, applyEvent, type Part } from "@/lib/agent/events";
 import { api, failure, message } from "@/lib/client";
-import type { PackId } from "@/lib/models/packs";
+import type { Effort, Focus, PackId } from "@/lib/models/packs";
 import type { Conversation, MessageView } from "./db";
 
 export interface SendOptions {
   text: string;
   attachments?: AssetRef[];
   pack: PackId;
+  model?: string;
+  effort?: Effort;
+  focus?: Focus;
   projectId?: string;
   editMessageId?: string;
   regenerate?: boolean;
@@ -101,6 +104,9 @@ export function useAgent(initialId?: string) {
           body: JSON.stringify({
             text: options.text,
             pack: options.pack,
+            model: options.model || undefined,
+            effort: options.effort,
+            focus: options.focus,
             attachments: options.attachments?.map((a) => a.id),
             conversation_id: chatId.current,
             project_id: chatId.current ? undefined : options.projectId,

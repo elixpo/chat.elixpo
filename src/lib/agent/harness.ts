@@ -1,6 +1,6 @@
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
 import type { CatalogModel } from "@/lib/models/catalog";
-import type { Pack } from "@/lib/models/packs";
+import type { Effort, Pack } from "@/lib/models/packs";
 import { HttpError } from "@/lib/server/http";
 import type { AgentEvent, FinishReason } from "./events";
 import { type ChatMessage, type ChatResult, ProviderError, streamChat, type ToolCall } from "./pollinations";
@@ -25,6 +25,7 @@ const MAX_TOOL_OUTPUT = 30_000;
 export async function runTurn(input: {
   pack: Pack;
   models: CatalogModel[];
+  effort?: Effort;
   messages: ChatMessage[];
   context: ToolContext;
   emit: (event: AgentEvent) => void;
@@ -57,7 +58,14 @@ export async function runTurn(input: {
     }
     await requireCredits(context.userId, context.plan);
 
-    const { model, value, text } = await askModel(candidates, messages, last ? [] : schemas, context, emit);
+    const { model, value, text } = await askModel(
+      candidates,
+      messages,
+      last ? [] : schemas,
+      input.effort,
+      context,
+      emit,
+    );
     // Stay on the model that worked for the rest of the turn.
     candidates = [model, ...candidates.filter((m) => m.id !== model.id)];
     summary.model = model.id;
@@ -87,6 +95,7 @@ async function askModel(
   candidates: CatalogModel[],
   messages: ChatMessage[],
   tools: ReturnType<typeof toolSchemas>,
+  effort: Effort | undefined,
   context: ToolContext,
   emit: (event: AgentEvent) => void,
 ): Promise<{ model: CatalogModel; value: ChatResult; text: string }> {
@@ -95,7 +104,7 @@ async function askModel(
     let text = "";
     let shown = false;
     try {
-      const stream = streamChat({ model, messages, tools, signal: context.signal });
+      const stream = streamChat({ model, messages, tools, effort, signal: context.signal });
       while (true) {
         const next = await stream.next();
         if (next.done === true) return { model, value: next.value, text };

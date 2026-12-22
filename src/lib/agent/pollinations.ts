@@ -1,4 +1,5 @@
 import type { CatalogModel } from "@/lib/models/catalog";
+import type { Effort } from "@/lib/models/packs";
 import { getEnv } from "@/lib/server/env";
 
 export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -36,7 +37,9 @@ export class ProviderError extends Error {
   }
   /** Another model may succeed where this one was missing, busy or broken. */
   get retryable(): boolean {
-    return this.status === 404 || this.status === 408 || this.status === 429 || this.status >= 500;
+    return (
+      this.status === 402 || this.status === 404 || this.status === 408 || this.status === 429 || this.status >= 500
+    );
   }
 }
 
@@ -101,6 +104,7 @@ export async function* streamChat(request: {
   model: CatalogModel;
   messages: ChatMessage[];
   tools: ToolSchema[];
+  effort?: Effort;
   signal: AbortSignal;
 }): AsyncGenerator<ChatDelta, ChatResult> {
   const response = await postJson(
@@ -110,6 +114,9 @@ export async function* streamChat(request: {
       messages: request.messages,
       stream: true,
       stream_options: { include_usage: true },
+      ...(request.model.reasoning && request.effort && request.effort !== "auto"
+        ? { reasoning_effort: request.effort }
+        : {}),
       ...(request.tools.length ? { tools: request.tools, tool_choice: "auto" } : {}),
     },
     request.signal,

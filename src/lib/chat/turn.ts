@@ -7,7 +7,7 @@ import { complete, ProviderError, withFallback } from "@/lib/agent/pollinations"
 import { learnUrls, type ToolContext } from "@/lib/agent/tools";
 import type { SessionUser } from "@/lib/auth/session";
 import { getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
-import { PACKS, type PackId } from "@/lib/models/packs";
+import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
@@ -21,11 +21,16 @@ import {
   saveMessage,
   truncateFrom,
 } from "./db";
+import { parsePreferences } from "./preferences";
 
 export interface TurnRequest {
   conversationId?: string;
   projectId?: string;
   pack: PackId;
+  /** A model picked by name. It must be in CHAT_MODELS. */
+  model?: string;
+  effort?: Effort;
+  focus?: Focus;
   text: string;
   attachments: string[];
   /** Replace this user message and everything after it. */
@@ -70,7 +75,12 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     throw new HttpError(402, `The ${pack.name} pack needs a higher plan.`, "upgrade_required");
   }
   await requireCredits(user.id, plan);
-  const models = await modelsForPack(pack.id);
+  const choice = request.model ? CHAT_MODELS.find((m) => m.id === request.model) : undefined;
+  if (request.model && !choice) throw new HttpError(400, "Choose a model from the list.", "bad_model");
+  if (choice && !plan.packs.includes(choice.pack)) {
+    throw new HttpError(402, `${choice.name} needs a higher plan.`, "upgrade_required");
+  }
+  const models = await modelsForPack(pack.id, choice?.id);
   if (!models.length) throw new HttpError(503, "No model in this pack is available right now.");
 
   const attachments = await getAssets(user.id, request.attachments);
@@ -126,7 +136,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
-      const { messages, knownUrls, memoryEnabled } = await gather(user, conversation);
+      const { messages, knownUrls, memoryEnabled } = await gather(user, conversation, request.focus);
       const context: ToolContext = {
         userId: user.id,
         plan,
@@ -140,7 +150,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
           credits += n;
         },
       };
-      const summary = await runTurn({ pack, models, messages, context, emit });
+      const summary = await runTurn({ pack, models, effort: request.effort, messages, context, emit });
       ({ finish, model } = summary);
       totals = summary;
     } catch (error) {
@@ -223,13 +233,14 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
   });
 }
 
-async function gather(user: SessionUser, conversation: Conversation) {
+async function gather(user: SessionUser, conversation: Conversation, focus?: Focus) {
   const db = await getDb();
   const profile = await db
-    .prepare("SELECT custom_instructions, memory_enabled FROM users WHERE id = ?")
+    .prepare("SELECT custom_instructions, memory_enabled, preferences FROM users WHERE id = ?")
     .bind(user.id)
-    .first<{ custom_instructions: string | null; memory_enabled: number }>();
+    .first<{ custom_instructions: string | null; memory_enabled: number; preferences: string | null }>();
   const memoryEnabled = Boolean(profile?.memory_enabled ?? 1);
+  const preferences = parsePreferences(profile?.preferences);
   const memories = memoryEnabled
     ? (
         await db
@@ -279,6 +290,8 @@ async function gather(user: SessionUser, conversation: Conversation) {
   const system = systemPrompt({
     name: user.displayName,
     now: new Date(),
+    preferences: { ...preferences, autoMemory: preferences.autoMemory && memoryEnabled },
+    focus,
     customInstructions: profile?.custom_instructions ?? null,
     memories,
     project,

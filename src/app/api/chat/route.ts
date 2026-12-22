@@ -1,5 +1,5 @@
 import { startTurn } from "@/lib/chat/turn";
-import { isPackId } from "@/lib/models/packs";
+import { isEffort, isFocus, isPackId } from "@/lib/models/packs";
 import { HttpError, rateLimit, readJson, text, withUser } from "@/lib/server/http";
 
 export const POST = withUser(async (request, user) => {
@@ -12,6 +12,9 @@ export const POST = withUser(async (request, user) => {
   const regenerate = body.regenerate === true;
   return startTurn(user, {
     pack: body.pack,
+    model: text(body.model, "Model", 120, false) || undefined,
+    effort: isEffort(body.effort) ? body.effort : undefined,
+    focus: isFocus(body.focus) ? body.focus : undefined,
     text: text(body.text, "Message", 60_000, !attachments.length && !regenerate),
     attachments,
     conversationId: text(body.conversation_id, "Chat", 64, regenerate) || undefined,

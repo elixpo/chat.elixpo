@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { creditsFor } from "@/lib/billing/plans";
 import { type CatalogModel, diffCatalog, findModel, parseCatalog } from "@/lib/models/catalog";
-import { MEDIA_ROUTES, PACKS, resolveRoute } from "@/lib/models/packs";
+import { CHAT_MODELS, MEDIA_ROUTES, PACKS, PAID_MEDIA_ROUTES, resolveRoute } from "@/lib/models/packs";
 import snapshot from "@/lib/models/snapshot.json";
 
 const models = snapshot as unknown as CatalogModel[];
@@ -13,12 +13,18 @@ const model = (change: Partial<CatalogModel> = {}): CatalogModel => ({
 });
 
 test("every route in use is in the catalogue", () => {
-  const ids = [...Object.values(PACKS).flatMap((p) => p.models), ...Object.values(MEDIA_ROUTES).flat()];
+  const ids = [
+    ...Object.values(PACKS).flatMap((p) => p.models),
+    ...Object.values(MEDIA_ROUTES).flat(),
+    ...Object.values(PAID_MEDIA_ROUTES).flat(),
+    ...CHAT_MODELS.map((m) => m.id),
+  ];
   expect(ids.filter((id) => !findModel(models, id))).toEqual([]);
 });
 
 test("every pack model can call tools", () => {
-  for (const id of Object.values(PACKS).flatMap((p) => p.models)) expect(findModel(models, id)?.tools, id).toBe(true);
+  for (const id of [...Object.values(PACKS).flatMap((p) => p.models), ...CHAT_MODELS.map((m) => m.id)])
+    expect(findModel(models, id)?.tools, id).toBe(true);
 });
 
 test("a route skips models that are down and prefers healthy ones", () => {

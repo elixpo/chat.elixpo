@@ -322,7 +322,7 @@ export const TOOLS: Tool[] = [
   {
     name: "remember",
     description:
-      "Save one lasting fact or preference for future chats. Use it only when the user asks you to remember something or states a clear standing preference. Never save passwords, health or financial details.",
+      "Save one lasting fact or preference for future chats. Use it when the user asks you to remember something, states a clear standing preference, or has let you save memories on your own. Never save passwords, health or financial details.",
     parameters: object({ fact: { type: "string" } }, ["fact"]),
     parallel: false,
     detail: (a) => String(a.fact ?? ""),
