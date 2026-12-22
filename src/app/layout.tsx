@@ -12,7 +12,14 @@ export const metadata: Metadata = {
   description,
   applicationName: "Elixpo Chat",
   icons: { icon: "/favicon.ico" },
-  openGraph: { type: "website", siteName: "Elixpo Chat", title: "Elixpo Chat", description },
+  openGraph: {
+    type: "website",
+    siteName: "Elixpo Chat",
+    title: "Elixpo Chat",
+    description,
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Runs before paint, so a dark theme never flashes light.
