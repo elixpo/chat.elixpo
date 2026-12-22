@@ -172,7 +172,7 @@ function mockCloudinary() {
     match = /^\/([^/]+)\/(image|video)\/(upload|authenticated)\/(?:s--(.+?)--\/)?v\d+\/(.+)\.(\w+)$/.exec(path);
     if (match) {
       const [, cloud, type, delivery, signature, id, format] = match;
-      if (delivery === "authenticated" && sign("sha256", `${id}.${format}`, "base64url").slice(0, 32) !== signature) {
+      if (delivery === "authenticated" && sign("sha1", `${id}.${format}`, "base64url").slice(0, 8) !== signature) {
         return new Response("", { status: 401 });
       }
       const file = state.files.get(`/${cloud}/${type}/${delivery}/${id}`);

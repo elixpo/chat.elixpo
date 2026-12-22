@@ -32,8 +32,8 @@ export async function platformAccount(): Promise<Extract<CloudAccount, { apiKey:
 
 const host = async (name: "api" | "res") => (await getEnv()).CLOUDINARY_BASE_URL || `https://${name}.cloudinary.com`;
 
-async function digest(algorithm: "SHA-1" | "SHA-256", value: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest(algorithm, new TextEncoder().encode(value)));
+async function sha1(value: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(value)));
 }
 
 async function call(account: CloudAccount, path: string, params: Record<string, string>, file?: Blob) {
@@ -48,7 +48,7 @@ async function call(account: CloudAccount, path: string, params: Record<string, 
       .sort()
       .map((key) => `${key}=${signed[key]}`)
       .join("&");
-    const signature = await digest("SHA-1", text + account.apiSecret);
+    const signature = await sha1(text + account.apiSecret);
     form.set("timestamp", signed.timestamp);
     form.set("api_key", account.apiKey);
     form.set("signature", Array.from(signature, (b) => b.toString(16).padStart(2, "0")).join(""));
@@ -95,7 +95,8 @@ export async function download(
 ): Promise<Response> {
   const [version, ...rest] = file.key.split("/");
   const source = rest.map(encodeURIComponent).join("/");
-  const signature = file.secret ? `s--${base64Url(await digest("SHA-256", source + file.secret)).slice(0, 32)}--/` : "";
+  // The 8 character form: Cloudinary refuses the longer SHA-256 one unless an account opts in.
+  const signature = file.secret ? `s--${base64Url(await sha1(source + file.secret)).slice(0, 8)}--/` : "";
   const delivery = deliveryType({ apiSecret: file.secret });
   return fetch(
     `${await host("res")}/${file.cloudName}/${file.type}/${delivery}/${signature}${version}/${source}`,
