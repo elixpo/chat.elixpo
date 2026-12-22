@@ -4,7 +4,7 @@
 -->
 
 <p align="center">
-  <img src="public/og-image.png" alt="Elixpo Chat: ask it, find it, make it" width="100%" />
+  <img src="public/chat.elixpo.png" alt="Elixpo Chat icon" width="100" height="100" />
 </p>
 
 <h1 align="center">Elixpo Chat</h1>
@@ -27,6 +27,10 @@
   <a href="https://github.com/elixpo/chat.elixpo/issues"><img src="https://img.shields.io/github/issues/elixpo/chat.elixpo?style=for-the-badge&logo=github&color=F3B52B&labelColor=17231B" alt="GitHub issues" /></a>
   <a href="https://github.com/elixpo/chat.elixpo/actions/workflows/code-quality.yml"><img src="https://img.shields.io/github/actions/workflow/status/elixpo/chat.elixpo/code-quality.yml?branch=main&style=for-the-badge&label=checks&labelColor=17231B" alt="Checks" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E85D3F?style=for-the-badge&labelColor=17231B" alt="MIT license" /></a>
+</p>
+
+<p align="center">
+  <img src="public/og-image.png" alt="Elixpo Chat: ask it, find it, make it" width="100%" />
 </p>
 
 ---
