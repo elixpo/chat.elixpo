@@ -12,7 +12,6 @@ import { StoragePanel } from "./storage-panel";
 interface Settings {
   customInstructions: string;
   memoryEnabled: boolean;
-  emailNotifications: boolean;
 }
 interface Usage {
   plan: { id: string; name: string; expiresAt: number | null };
@@ -219,8 +218,8 @@ export function SettingsView() {
       </section>
 
       <section className="panel">
-        <h2>Appearance and email</h2>
-        <div className="switch-row">
+        <h2>Appearance</h2>
+        <div className="switch-row" style={{ borderBottom: 0 }}>
           <strong>Theme</strong>
           <div className="segmented" role="group" aria-label="Theme">
             {["light", "dark", "system"].map((name) => (
@@ -230,19 +229,6 @@ export function SettingsView() {
             ))}
           </div>
         </div>
-        {settings && (
-          <label className="switch-row" style={{ borderBottom: 0 }}>
-            <span>
-              <strong>Service emails</strong>
-              <p>A welcome note and changes to your plan. Receipts come from the payment service.</p>
-            </span>
-            <input
-              type="checkbox"
-              checked={settings.emailNotifications}
-              onChange={(e) => save({ emailNotifications: e.target.checked })}
-            />
-          </label>
-        )}
       </section>
 
       <StoragePanel />

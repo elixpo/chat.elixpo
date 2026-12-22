@@ -15,7 +15,6 @@ interface CloudflareEnv {
   ELIXPO_PAY_WEBHOOK_SECRET?: string;
   MAILS_SIGNING_SECRET?: string;
   MAILS_WELCOME_URL?: string;
-  MAILS_PLAN_URL?: string;
   CRON_SECRET?: string;
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;

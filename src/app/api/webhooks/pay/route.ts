@@ -1,8 +1,6 @@
-import { isPlanId, PLANS } from "@/lib/billing/plans";
 import { verifyWebhook } from "@/lib/server/crypto";
 import { getEnv } from "@/lib/server/env";
 import { json } from "@/lib/server/http";
-import { sendPlanChange } from "@/lib/server/mail";
 
 interface Entitlement {
   uid: string;
@@ -41,16 +39,5 @@ export async function POST(request: Request) {
     .bind(uid, tier, status, active ? 1 : 0, expires_at, version, Date.now())
     .run();
   if (!meta.changes) return json({ ok: true, duplicate: true });
-
-  const user = await env.DB.prepare("SELECT id, email, display_name, email_notifications FROM users WHERE id = ?")
-    .bind(uid)
-    .first<{ id: string; email: string; display_name: string | null; email_notifications: number }>();
-  if (user?.email_notifications) {
-    const plan = active && isPlanId(tier) ? PLANS[tier] : PLANS.free;
-    await sendPlanChange(
-      { id: user.id, email: user.email, name: user.display_name ?? user.email },
-      { name: plan.name, expiresAt: expires_at, version },
-    );
-  }
   return json({ ok: true });
 }
