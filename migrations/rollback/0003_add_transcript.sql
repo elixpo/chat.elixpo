@@ -1,1 +1,1 @@
--- SQLite doesn't support DROP COLUMN before 3.35.0
+ALTER TABLE podcasts DROP COLUMN podcast_transcript_url;
