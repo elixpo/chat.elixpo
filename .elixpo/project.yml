@@ -1,12 +1,12 @@
 project:
   name: chat.elixpo
-  description: "AI Chat + News/Podcasts"
+  description: "Chat, search, media and artifacts in one workspace"
   stack: nextjs
-  node_version: "20"
+  node_version: "22"
 
 ci:
-  lint_cmd: ""
-  test_cmd: ""
+  lint_cmd: "npm run lint && npm run typecheck"
+  test_cmd: "npm test"
   build_cmd: "npm run build"
 
 maintainers:
