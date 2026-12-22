@@ -33,15 +33,16 @@ function modelsFor(models: CatalogModel[], mode: Mode, editing: boolean) {
   });
 }
 
-export function Studio() {
+/** `start` comes from the address, for example /studio?mode=video. */
+export function Studio({ start }: { start?: string }) {
   const account = useAccount();
-  const [mode, setMode] = useState<Mode>("image");
+  const [mode, setMode] = useState<Mode>(() => MODES.find((m) => m.id === start)?.id ?? "image");
   const [blueprint, setBlueprint] = useState<Blueprint | null>(null);
   const [category, setCategory] = useState("All");
   const [prompt, setPrompt] = useState("");
   const [style, setStyle] = useState<string | null>(null);
   const [aspect, setAspect] = useState("square");
-  const [seconds, setSeconds] = useState(5);
+  const [seconds, setSeconds] = useState(mode === "music" ? 30 : 5);
   const [model, setModel] = useState("");
   const [voice, setVoice] = useState("");
   const [references, setReferences] = useState<AssetRef[]>([]);

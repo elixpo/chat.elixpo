@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SharedChat } from "@/components/chat/shared-chat";
-import { SiteHeader } from "@/components/site/chrome";
+import { SiteHeader } from "@/components/site/header";
 import { getArtifactsForShare } from "@/lib/agent/artifacts";
 import { getMessages, getShared, messageView } from "@/lib/chat/db";
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SiteHeader } from "@/components/site/chrome";
+import { SiteHeader } from "@/components/site/header";
 
 export default function NotFound() {
   return (
