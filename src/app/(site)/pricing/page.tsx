@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { Plans } from "@/components/site/plans";
+
+export const metadata: Metadata = { title: "Pricing", description: "Free, Pro and Max plans for Elixpo Chat." };
+
+export default function Page() {
+  return (
+    <>
+      <header className="page-head">
+        <h1>Pay for more room, not for more buttons.</h1>
+        <p>
+          Every plan has a daily credit allowance. A short reply costs a credit or two; long research, images and video
+          cost more. The allowance refills at midnight UTC.
+        </p>
+      </header>
+      <div className="page-body">
+        <Plans />
+      </div>
+    </>
+  );
+}
