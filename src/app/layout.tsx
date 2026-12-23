@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   title: { default: "Elixpo Chat", template: "%s | Elixpo Chat" },
   description,
   applicationName: "Elixpo Chat",
-  icons: { icon: "/favicon.ico" },
+  icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+  appleWebApp: { title: "Elixpo", statusBarStyle: "default" },
   openGraph: {
     type: "website",
     siteName: "Elixpo Chat",

@@ -203,8 +203,12 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
         a: "Only the facts listed in Settings, under Memory. You can add, delete or turn them off, and choose whether new ones are saved without asking.",
       },
       {
+        q: "Can I download my data?",
+        a: "Yes. Settings, under Your data, gives you one file with your chats, artifacts, memories, skills and more. Pictures and other files are listed in it, and you download those from your library.",
+      },
+      {
         q: "How do I erase everything?",
-        a: "Delete your Elixpo account. Your chats, files and settings here are erased with it.",
+        a: "To delete all chats, go to Settings, under Your data. To erase your files and settings too, delete your Elixpo account.",
       },
     ],
   },

@@ -47,3 +47,26 @@ export async function sweepTemporary(now = Date.now()): Promise<number> {
   await deleteFiles(files.results);
   return chats.results.length;
 }
+
+/** Deletes every chat of a person, archived ones too. Files in the library, projects and memories stay. */
+export async function removeAllChats(userId: string): Promise<number> {
+  const db = await getDb();
+  // These need more than their rows deleted: something to stop, or files that go with them.
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM conversations c WHERE user_id = ?
+         AND (temporary = 1 OR EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = c.id AND r.status = 'running'))`,
+    )
+    .bind(userId)
+    .all<{ id: string }>();
+  for (const { id } of results) await removeChat(userId, id);
+  // In the same order as deleteConversation, for the same reasons.
+  const [, rest] = await db.batch([
+    db
+      .prepare("DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)")
+      .bind(userId),
+    db.prepare("DELETE FROM conversations WHERE user_id = ?").bind(userId),
+    db.prepare("UPDATE research_runs SET question = '', title = '' WHERE user_id = ?").bind(userId),
+  ]);
+  return results.length + rest.meta.changes;
+}

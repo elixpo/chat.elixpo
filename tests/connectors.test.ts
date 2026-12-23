@@ -2,6 +2,7 @@ import { createEmptyScene, encryptRemoteScene } from "@elixpo/lixsketch/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { POST as answer } from "@/app/api/approvals/[id]/route";
 import { POST as ask } from "@/app/api/chat/route";
+import { PATCH as change } from "@/app/api/connectors/[id]/route";
 import { GET as callback } from "@/app/api/connectors/callback/route";
 import { POST as draft } from "@/app/api/connectors/draft/route";
 import { POST as connect, GET as list } from "@/app/api/connectors/route";
@@ -149,6 +150,7 @@ test("Markdown survives the trip to blocks and back", () => {
 /** An MCP server that needs a sign-in, with its own authorization server. */
 function mcpServer() {
   const calls: any[] = [];
+  const server = { closed: false, secretOnly: false, extra: [] as object[], registered: null as any };
   let refreshes = 0;
   const handle = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -162,10 +164,15 @@ function mcpServer() {
         authorization_endpoint: "https://id.example/authorize",
         token_endpoint: "https://id.example/token",
         registration_endpoint: "https://id.example/register",
+        ...(server.secretOnly ? { token_endpoint_auth_methods_supported: ["client_secret_post"] } : {}),
       });
     }
-    if (url.pathname === "/register") return Response.json({ client_id: "elixpo" }, { status: 201 });
+    if (url.pathname === "/register") {
+      server.registered = JSON.parse(body);
+      return Response.json({ client_id: "elixpo", client_secret: "s" }, { status: 201 });
+    }
     if (url.pathname === "/token") {
+      if (server.closed) return Response.json({ error: "invalid_grant" }, { status: 400 });
       const form = new URLSearchParams(body);
       const refresh = form.get("grant_type") === "refresh_token";
       if (refresh) refreshes++;
@@ -177,7 +184,7 @@ function mcpServer() {
       });
     }
     if (url.href !== "https://tools.example/mcp") return new Response("", { status: 404 });
-    if (auth !== "Bearer old" && auth !== "Bearer new") return new Response("", { status: 401 });
+    if (server.closed || (auth !== "Bearer old" && auth !== "Bearer new")) return new Response("", { status: 401 });
     const message = JSON.parse(body);
     if (!message.id) return new Response(null, { status: 202 });
     calls.push(message);
@@ -188,6 +195,7 @@ function mcpServer() {
           { name: "find.tasks", annotations: { readOnlyHint: true }, inputSchema: { type: "object" } },
           { name: "add_task" },
           { name: "bad name!" },
+          ...server.extra,
         ],
       },
       "tools/call": { content: [{ type: "text", text: "Buy milk" }] },
@@ -199,7 +207,7 @@ function mcpServer() {
     });
   };
   vi.stubGlobal("fetch", vi.fn(handle));
-  return { calls, refreshes: () => refreshes };
+  return { calls, server, refreshes: () => refreshes };
 }
 
 test("a remote server is found, signed in to, used and refreshed", async () => {
@@ -226,6 +234,63 @@ test("a remote server is found, signed in to, used and refreshed", async () => {
   expect(results.map((r) => r.output)).toEqual(["Buy milk", "Buy milk"]);
   expect(server.refreshes()).toBe(1);
   expect(server.calls.at(-1).params).toEqual({ name: "find.tasks", arguments: { q: "milk" } });
+});
+
+const row = async () => ((await (await list(request("/api/connectors"), none)).json()) as any).connectors[0];
+const patch = async (id: string, body: object, user = "u1") => {
+  const params = { params: Promise.resolve({ id }) };
+  const response = await change(request(`/api/connectors/${id}`, body, user), params);
+  return { status: response.status, body: (await response.json()) as any };
+};
+
+test("a person decides about each tool, and the rules outlive a new sign-in", async () => {
+  const { server } = mcpServer();
+  const given = { kind: "mcp", address: "https://tools.example/mcp", token: "new" };
+  await add(given);
+  const { id, name } = await row();
+  expect(name).toBe("Tasks");
+  const offered = async () => (await connectorTools("u1")).tools.map((t) => [t.name, Boolean(t.asks)]);
+
+  expect((await patch(id, { tool: "find.tasks", rule: "ask" })).status).toBe(200);
+  expect((await patch(id, { tool: "add_task", rule: "off" })).status).toBe(200);
+  expect(await offered()).toEqual([["tasks__find_tasks", true]]);
+  expect((await patch(id, { tool: "add_task", rule: "allow" })).status).toBe(400);
+  expect((await patch(id, { tool: "nope", rule: "off" })).status).toBe(400);
+  await signIn("u2");
+  expect((await patch(id, { tool: "add_task", rule: "default" }, "u2")).status).toBe(404);
+
+  server.extra = [{ name: "drop_task" }];
+  expect((await patch(id, { refresh: true })).body).toEqual({ count: 3 });
+  await add({ ...given, id });
+  expect((await row()).rules).toEqual({ "find.tasks": "ask", add_task: "off" });
+  await patch(id, { tool: "find.tasks", rule: "default" });
+  expect(await offered()).toEqual([
+    ["tasks__find_tasks", false],
+    ["tasks__drop_task", true],
+  ]);
+});
+
+test("an app that stops accepting its key says so until it is connected again", async () => {
+  const { server } = mcpServer();
+  const given = { kind: "mcp", address: "https://tools.example/mcp", token: "new" };
+  await add(given);
+  const { id, broken } = await row();
+  expect(broken).toBe(false);
+  server.closed = true;
+  const { tools } = await connectorTools("u1");
+  expect((await tools[0].run({}, ctx())).output).toContain("must be connected again");
+  expect((await row()).broken).toBe(true);
+  expect((await patch(id, { refresh: true })).body.error.code).toBe("reconnect");
+  server.closed = false;
+  expect((await add({ kind: "mcp", id, token: "new" })).status).toBe(200);
+  expect((await row()).broken).toBe(false);
+});
+
+test("a server that only takes apps with a secret gets one", async () => {
+  const { server } = mcpServer();
+  server.secretOnly = true;
+  await add({ kind: "mcp", address: "https://tools.example/mcp" });
+  expect(server.registered.token_endpoint_auth_method).toBe("client_secret_post");
 });
 
 test("private addresses and plain HTTP cannot be connected", async () => {

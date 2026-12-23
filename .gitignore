@@ -9,6 +9,7 @@
 *.mp3
 *.tldr
 *.txt
+!src/app/.well-known/security.txt/
 .vercel
 .DS_Store
 build/

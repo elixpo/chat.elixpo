@@ -2,6 +2,7 @@ import { accessible, expect, noSidewaysScroll, shot, test } from "./helpers";
 
 const PAGES = [
   "/",
+  "/changelog",
   "/features",
   "/pricing",
   "/models",

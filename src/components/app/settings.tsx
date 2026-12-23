@@ -5,6 +5,8 @@ import {
   ArrowUpRight,
   Brain,
   CreditCard,
+  DatabaseBackup,
+  Download,
   HardDrive,
   LogOut,
   Palette,
@@ -43,6 +45,7 @@ const SECTIONS = [
   { id: "connectors", label: "Connected apps", icon: Plug },
   { id: "storage", label: "File storage", icon: HardDrive },
   { id: "archived", label: "Archived chats", icon: Archive },
+  { id: "data", label: "Your data", icon: DatabaseBackup },
   { id: "account", label: "Account", icon: UserRound },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -116,7 +119,13 @@ export function SettingsView({ section: asked }: { section?: string }) {
           {section === "connectors" && <ConnectorsPanel />}
           {section === "storage" && <StoragePanel />}
           {section === "archived" && <Archived />}
-          {section === "account" && <AccountSection />}
+          {section === "data" && <YourData />}
+          {section === "account" && (
+            <>
+              <AccountSection />
+              <Terminals />
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -543,6 +552,107 @@ function Archived() {
               }
             >
               Restore
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function YourData() {
+  const remove = async () => {
+    const yes = await confirm({
+      title: "Delete all chats?",
+      text: "This also deletes archived chats, shared links, and artifacts with their public pages. It cannot be undone. Files in your library, projects, memories and code sessions stay.",
+      action: "Delete all chats",
+      danger: true,
+    });
+    if (!yes) return;
+    api<{ deleted: number }>("/api/chats", { method: "DELETE" })
+      .then(({ deleted }) => {
+        toast.success(deleted === 1 ? "One chat was deleted." : `${deleted.toLocaleString()} chats were deleted.`);
+        window.dispatchEvent(new Event("chats-changed"));
+      })
+      .catch(fail);
+  };
+  return (
+    <>
+      <section className="panel">
+        <h2>Download your data</h2>
+        <p className="muted">
+          One JSON file with your chats, artifacts, projects, memories, skills, tasks, code sessions and credit use.
+          Pictures and other files are listed in it. Download those from your library. Keys of connected apps are left
+          out.
+        </p>
+        <a className="btn btn-dark" href="/api/export" download>
+          <Download size={16} /> Download
+        </a>
+      </section>
+      <section className="panel">
+        <h2>Delete all chats</h2>
+        <p className="muted">
+          Files in your library, projects, memories and code sessions stay. To erase everything, delete your Elixpo
+          account.
+        </p>
+        <button type="button" className="btn btn-danger" onClick={remove}>
+          <Trash2 size={16} /> Delete all chats
+        </button>
+      </section>
+    </>
+  );
+}
+
+interface Device {
+  id: string;
+  name: string;
+  createdAt: number;
+  usedAt: number;
+}
+
+/** Terminals where Crumb is signed in. Shown once there is one. */
+function Terminals() {
+  const [devices, setDevices] = useState<Device[]>([]);
+  useEffect(() => {
+    api<{ devices: Device[] }>("/api/devices")
+      .then((data) => setDevices(data.devices))
+      .catch(fail);
+  }, []);
+  if (!devices.length) return null;
+  const signOutOf = async ({ id, name }: Device) => {
+    const yes = await confirm({
+      title: `Sign out ${name}?`,
+      text: "Crumb stops there at its next request. You can sign it in again with a new code.",
+      action: "Sign out",
+      danger: true,
+    });
+    if (!yes) return;
+    api(`/api/devices/${id}`, { method: "DELETE" })
+      .then(() => setDevices((all) => all.filter((device) => device.id !== id)))
+      .catch(fail);
+  };
+  return (
+    <section className="panel">
+      <h2>Signed-in terminals</h2>
+      <p className="muted">Crumb uses your credits there and can read your code sessions.</p>
+      <ul className="rows">
+        {devices.map((device) => (
+          <li key={device.id}>
+            <span>
+              <strong>{device.name}</strong>
+              <br />
+              <small className="muted">
+                Signed in {new Date(device.createdAt).toLocaleDateString()}, last used{" "}
+                {new Date(device.usedAt).toLocaleDateString()}
+              </small>
+            </span>
+            <button
+              type="button"
+              className="btn btn-small btn-danger"
+              aria-label={`Sign out ${device.name}`}
+              onClick={() => signOutOf(device)}
+            >
+              Sign out
             </button>
           </li>
         ))}

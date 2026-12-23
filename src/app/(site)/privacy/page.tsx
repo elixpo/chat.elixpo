@@ -87,6 +87,10 @@ export default function Page() {
             A GitHub token you add for code sessions is stored encrypted too. It is used by our server only and never
             enters a sandbox. Disconnecting deletes it.
           </p>
+          <p>
+            A terminal you sign in for Crumb can use your credits and read your code sessions. What Crumb sends to a
+            model passes through our server and is not stored by it. Sign a terminal out in Settings, under Account.
+          </p>
           <h2 id="sharing">Sharing</h2>
           <p>
             Chats are private until you create a link. A shared chat shows its messages, generated media and artifacts
@@ -98,8 +102,9 @@ export default function Page() {
           </p>
           <h2 id="removing">Removing your data</h2>
           <p>
-            Delete a chat, file, project or memory in the app at any time. If you delete your Elixpo account, your
-            chats, files and settings here are erased too. Files in your own Cloudinary stay there.
+            Under Settings, Your data, you can download what is stored here as one file and delete all chats at once.
+            You can also delete a single chat, file, project or memory at any time. If you delete your Elixpo account,
+            your chats, files and settings here are erased too. Files in your own Cloudinary stay there.
           </p>
           <h2 id="cookies">Cookies</h2>
           <p>One cookie keeps you signed in. There are no advertising cookies.</p>

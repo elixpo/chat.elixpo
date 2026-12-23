@@ -13,6 +13,7 @@ const PAGES: [path: string, changes: "daily" | "weekly" | "monthly", priority: n
   ["/podcast", "daily", 0.7],
   ["/help", "monthly", 0.6],
   ["/apps", "monthly", 0.5],
+  ["/changelog", "monthly", 0.3],
   ["/discover", "daily", 0.4],
   ["/privacy", "monthly", 0.2],
 ];
