@@ -1,3 +1,4 @@
+import { Rss } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,7 +56,11 @@ const minutes = (seconds: number) =>
 
 export async function showMetadata(kind: ShowKind, day?: string): Promise<Metadata> {
   const about = ABOUT[kind];
-  if (!day) return pageMetadata(`/${kind}`, about.title, about.text);
+  if (!day) {
+    const metadata = pageMetadata(`/${kind}`, about.title, about.text);
+    const types = { "application/rss+xml": `/${kind}/feed.xml` };
+    return { ...metadata, alternates: { ...metadata.alternates, types } };
+  }
   const show = await getShow(kind, day);
   if (!show) return { title: about.title };
   const metadata = pageMetadata(`/${kind}/${day}`, show.title, show.summary);
@@ -125,6 +130,11 @@ export async function ShowPage({ kind, day }: { kind: ShowKind; day?: string }) 
             </div>
           </section>
         )}
+        <p>
+          <a className="btn" href={`/${kind}/feed.xml`}>
+            <Rss size={16} /> {kind === "podcast" ? "Follow in a podcast app" : "Follow with RSS"}
+          </a>
+        </p>
         <section className="page-block">
           <h2>How it is made</h2>
           <dl className="fact-grid">

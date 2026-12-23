@@ -96,6 +96,28 @@ export async function getShow(kind: ShowKind, day?: string): Promise<Show | null
   };
 }
 
+/** What a feed needs of each episode, with its recording. */
+export async function listEpisodes(kind: ShowKind, limit: number) {
+  const { results } = await (await getDb())
+    .prepare("SELECT * FROM shows WHERE kind = ? ORDER BY day DESC LIMIT ?")
+    .bind(kind, limit)
+    .all<ShowRow>();
+  return results.map((row) => {
+    const { mime, size } = JSON.parse(row.audio) as StoredFile;
+    return {
+      id: row.id,
+      day: row.day,
+      title: row.title,
+      summary: row.summary,
+      sourceUrl: row.source_url,
+      sourceName: row.source_name,
+      duration: row.duration,
+      createdAt: row.created_at,
+      audio: { url: fileUrl(row, "audio"), mime, size },
+    };
+  });
+}
+
 export async function listShows(kind: ShowKind, limit = 30): Promise<ShowListing[]> {
   const { results } = await (await getDb())
     .prepare("SELECT * FROM shows WHERE kind = ? ORDER BY day DESC LIMIT ?")
