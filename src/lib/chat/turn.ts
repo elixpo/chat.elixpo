@@ -8,18 +8,27 @@ import { learnUrls, type ToolContext } from "@/lib/agent/tools";
 import type { SessionUser } from "@/lib/auth/session";
 import { getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import { connectorPrompt, connectorTools } from "@/lib/connectors";
+import { viewFiles } from "@/lib/documents/store";
+import { documentTools } from "@/lib/documents/tools";
 import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
+import { type AcceptedRun, acceptPlan, openRun, type StartRequest } from "@/lib/research/plan";
+import { endResearch } from "@/lib/research/settle";
+import { researchTurn } from "@/lib/research/turn";
 import { sandboxesOn } from "@/lib/sandbox/client";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
+import { activeSkills } from "@/lib/skills/store";
+import { skillsForTurn } from "@/lib/skills/tools";
+import type { SkillRef } from "@/lib/skills/types";
 import { settleRun } from "@/lib/tasks/settle";
 import { createTaskTool } from "@/lib/tasks/tool";
 import {
   type Conversation,
   createConversation,
   getMessages,
+  parseParts,
   requireConversation,
   requireProject,
   saveMessage,
@@ -40,10 +49,14 @@ export interface TurnRequest {
   focus?: Focus;
   text: string;
   attachments: string[];
+  /** The id of a skill to follow for this message. It must be switched on. */
+  skill?: string;
   /** Write a new version of this user message. The old one and its answers are kept. */
   editMessageId?: string;
   /** Answer the last user message again. The old answer is kept. */
   regenerate?: boolean;
+  /** Starts a research plan that was shown in this chat. */
+  research?: StartRequest;
   /** Start a chat that is deleted when it ends. */
   temporary?: boolean;
   /** Attachments uploaded for this message. In a temporary chat they are deleted with it. */
@@ -109,6 +122,25 @@ export async function prepareTurn(
   if (!models.length) throw new HttpError(503, "No model in this pack is available right now.");
 
   const attachments = await getAssets(user.id, request.attachments);
+  // What was given to a temporary chat stays in it.
+  if (attachments.some((row) => row.temporary && row.conversation_id !== request.conversationId)) {
+    throw new HttpError(404, "That file does not exist.", "not_found");
+  }
+  if (request.research && !request.conversationId) {
+    throw new HttpError(404, "That plan does not exist.", "not_found");
+  }
+  let skill: SkillRef | undefined;
+  if (request.skill) {
+    const projectId = request.conversationId
+      ? (await requireConversation(user.id, request.conversationId)).project_id
+      : (request.projectId ?? null);
+    const found = (await activeSkills(user.id, projectId)).find((s) => s.id === request.skill);
+    // An edited message may name a skill that has been switched off since. It is then sent without it.
+    if (!found && !request.editMessageId) {
+      throw new HttpError(400, "That skill is not switched on here.", "skill_off");
+    }
+    if (found) skill = { id: found.id, name: found.name };
+  }
   const isNew = !request.conversationId;
   const conversation: Conversation = request.conversationId
     ? await requireConversation(user.id, request.conversationId)
@@ -119,6 +151,14 @@ export async function prepareTurn(
         projectId: request.temporary ? undefined : request.projectId,
         temporary: request.temporary,
       });
+
+  let focus = request.focus;
+  if (request.regenerate) {
+    // Trying a research plan again makes a new plan, not a plain answer.
+    const shown = await getMessages(conversation.id);
+    const answers = shown.slice(shown.map((row) => row.role).lastIndexOf("user") + 1);
+    if (answers.some((row) => parseParts(row).some((part) => part.type === "plan"))) focus = "research";
+  }
 
   const db = await getDb();
   const runId = request.runId ?? nanoid();
@@ -144,7 +184,12 @@ export async function prepareTurn(
 
   try {
     let questionId: string;
-    if (request.regenerate) {
+    let research: AcceptedRun | undefined;
+    if (request.research) {
+      research = await acceptPlan(user.id, runId, request.research, { plan, pack: pack.id, model: choice?.id });
+      // The report follows the plan. The person wrote nothing new.
+      questionId = (await getMessages(conversation.id)).at(-1)?.id ?? "";
+    } else if (request.regenerate) {
       const last = (await getMessages(conversation.id)).findLast((row) => row.role === "user");
       if (!last) throw new HttpError(400, "There is no message to answer again.");
       questionId = last.id;
@@ -152,6 +197,7 @@ export async function prepareTurn(
     } else {
       const parentId = request.editMessageId ? await setAside(conversation.id, request.editMessageId) : undefined;
       const parts: Part[] = [
+        ...(skill ? [{ type: "skill" as const, skill }] : []),
         ...attachments.map((row) => ({ type: "asset" as const, asset: assetRef(row) })),
         ...(request.text ? [{ type: "text" as const, text: request.text }] : []),
       ];
@@ -178,7 +224,8 @@ export async function prepareTurn(
       questionId,
       model: choice?.id,
       effort: request.effort,
-      focus: request.focus,
+      focus,
+      research,
       timeZone: request.timeZone,
       title: isNew && !request.title && !conversation.temporary,
       unattended: request.unattended,
@@ -186,6 +233,7 @@ export async function prepareTurn(
     };
     await db.prepare("UPDATE runs SET request = ? WHERE id = ?").bind(JSON.stringify(kept), runId).run();
   } catch (error) {
+    await endResearch(db, runId, "failed");
     await db.prepare("DELETE FROM runs WHERE id = ?").bind(runId).run();
     throw error;
   }
@@ -208,7 +256,7 @@ export async function runPrepared(runId: string): Promise<Response> {
   if (!meta.changes) throw new HttpError(404, "That turn does not exist.", "not_found");
   const run = (await db
     .prepare(
-      `SELECT r.conversation_id, r.pack, r.request, m.content AS question,
+      `SELECT r.conversation_id, r.pack, r.request, m.content AS question, m.parts AS question_parts,
               u.id, u.email, u.username, u.display_name, u.avatar_url
          FROM runs r JOIN users u ON u.id = r.user_id
          LEFT JOIN messages m ON m.id = json_extract(r.request, '$.questionId') WHERE r.id = ?`,
@@ -219,6 +267,7 @@ export async function runPrepared(runId: string): Promise<Response> {
       pack: PackId;
       request: string;
       question: string | null;
+      question_parts: string | null;
       id: string;
       email: string;
       username: string | null;
@@ -233,11 +282,16 @@ export async function runPrepared(runId: string): Promise<Response> {
     avatarUrl: run.avatar_url,
   };
   const request = JSON.parse(run.request) as RunRequest;
+  // Kept with the message, so a second answer follows the same skill.
+  const asked = (JSON.parse(run.question_parts ?? "[]") as Part[]).find((part) => part.type === "skill");
   const pack = PACKS[run.pack];
   const plan = await getPlan(user.id);
   const models = await modelsForPack(pack.id, request.model);
   if (!models.length) throw new HttpError(503, "No model in this pack is available right now.");
   const conversation = await requireConversation(user.id, run.conversation_id);
+  const research = request.research
+    ? await openRun(user.id, request.research, { plan, pack: pack.id, model: request.model })
+    : null;
   const controller = new AbortController();
   controllers().set(runId, controller);
 
@@ -259,10 +313,17 @@ export async function runPrepared(runId: string): Promise<Response> {
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
-      const [{ messages, knownUrls, memoryEnabled }, connected] = await Promise.all([
+      const [{ messages, knownUrls, memoryEnabled, files }, connected, skills] = await Promise.all([
         gather(user, conversation, request.focus as Focus),
         connectorTools(user.id),
+        skillsForTurn(
+          user.id,
+          conversation.project_id,
+          asked?.type === "skill" ? asked.skill : undefined,
+          !request.unattended && !conversation.temporary,
+        ),
       ]);
+      if (skills.prompt) messages[0] = { role: "system", content: `${messages[0].content}\n\n${skills.prompt}` };
       if (connected.names.length) {
         messages[0] = { role: "system", content: `${messages[0].content}\n\n${connectorPrompt(connected.names)}` };
       }
@@ -280,7 +341,12 @@ export async function runPrepared(runId: string): Promise<Response> {
         signal: controller.signal,
         memoryEnabled,
         knownUrls,
-        connected: [...connected.tools, ...(request.unattended || conversation.temporary ? [] : [createTaskTool])],
+        connected: [
+          ...connected.tools,
+          ...documentTools(files),
+          ...skills.tools,
+          ...(request.unattended || conversation.temporary ? [] : [createTaskTool]),
+        ],
         timeZone: request.timeZone,
         unattended: request.unattended,
         temporary: Boolean(conversation.temporary),
@@ -290,7 +356,10 @@ export async function runPrepared(runId: string): Promise<Response> {
           credits += n;
         },
       };
-      const summary = await runTurn({ pack, models, effort: request.effort as Effort, messages, context, emit });
+      const summary =
+        research || request.focus === "research"
+          ? await researchTurn({ context, emit, messages, pack: pack.id, model: request.model, run: research })
+          : await runTurn({ pack, models, effort: request.effort as Effort, messages, context, emit });
       ({ finish, model } = summary);
       totals = summary;
     } catch (error) {
@@ -380,6 +449,10 @@ export async function runPrepared(runId: string): Promise<Response> {
   });
 }
 
+/** Room for the text of files in one prompt. What does not fit is searched instead. */
+const MAX_ATTACHED_CHARS = 160_000;
+const MAX_PROJECT_CHARS = 80_000;
+
 const UNATTENDED =
   "This is a scheduled task. The user is not here and will read the result later, so do not ask questions. Do the whole task now and give the finished result.";
 
@@ -411,7 +484,7 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
     ? (
         await db
           .prepare(
-            "SELECT * FROM assets WHERE project_id = ? AND user_id = ? AND origin = 'upload' ORDER BY created_at LIMIT 20",
+            "SELECT * FROM assets WHERE project_id = ? AND user_id = ? AND origin = 'upload' ORDER BY created_at LIMIT 40",
           )
           .bind(project.id, user.id)
           .all<AssetRow>()
@@ -432,7 +505,15 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
     const [row] = await getAssets(user.id, [id]).catch(() => []);
     if (row) assets.set(id, row);
   }
-  const history = await buildHistory(rows, assets, async (row) => toDataUri(await readMedia(row)));
+  // The newest files are the likeliest to be asked about, so they get the room first.
+  const attached = [...assets.values()].filter((row) => row.kind === "file").reverse();
+  const views = await viewFiles(attached, MAX_ATTACHED_CHARS);
+  const projectViews = await viewFiles(
+    projectFiles.filter((row) => row.kind === "file"),
+    MAX_PROJECT_CHARS,
+    MAX_PROJECT_CHARS / 2,
+  );
+  const history = await buildHistory(rows, assets, async (row) => toDataUri(await readMedia(row)), views);
 
   const knownUrls = new Set<string>();
   // A reply that used a connected app may repeat an address from it, so those are not trusted.
@@ -454,7 +535,15 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
     customInstructions: profile?.custom_instructions ?? null,
     memories,
     project,
-    projectFiles,
+    projectFiles: [...projectViews.values()],
+    hasFiles: views.size + projectViews.size > 0,
   });
-  return { messages: [{ role: "system" as const, content: system }, ...history], knownUrls, memoryEnabled };
+  const known = [...projectViews.values(), ...views.values()];
+  return {
+    messages: [{ role: "system" as const, content: system }, ...history],
+    knownUrls,
+    memoryEnabled,
+    // Files that are in the prompt whole need no search, unless they are beside one that is not.
+    files: known.some((view) => view.text === null) ? known.map(({ id, name }) => ({ id, name })) : [],
+  };
 }

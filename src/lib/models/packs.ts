@@ -103,7 +103,8 @@ export const isFocus = (value: unknown): value is Focus => typeof value === "str
 /** Live voice calls. The larger model costs about four times as much, so a day's credits would last a minute or two. */
 export const VOICE_MODEL = "openai/gpt-realtime-2.1-mini";
 
-export type MediaTask = "search" | "image" | "edit" | "video" | "speech" | "music" | "transcription";
+export type MediaTask =
+  "search" | "image" | "edit" | "video" | "speech" | "music" | "transcription" | "reading" | "embedding";
 
 export const MEDIA_ROUTES: Record<MediaTask, string[]> = {
   search: ["perplexity/sonar", "google/gemini-2.5-flash-lite:search"],
@@ -113,6 +114,9 @@ export const MEDIA_ROUTES: Record<MediaTask, string[]> = {
   speech: ["elevenlabs/eleven-flash-v2.5", "openai/tts-1"],
   music: ["elevenlabs/music-v2.5", "google/lyria-3.5"],
   transcription: ["openai/whisper-large-v3", "openai/whisper-large-v3-turbo"],
+  // Reads the words in a picture of a page.
+  reading: ["openai/gpt-6-luna", "openai/gpt-5.4-nano"],
+  embedding: ["cohere/embed-v5.0-fast", "openai/text-embedding-3-small"],
 };
 
 /** Where paid plans start instead. The routes above stay as their fallbacks. */

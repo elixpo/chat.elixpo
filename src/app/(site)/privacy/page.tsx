@@ -1,3 +1,4 @@
+import { Lumi } from "@/components/ui/scene";
 import { pageMetadata, TERMS_URL } from "@/lib/site";
 
 export const metadata = pageMetadata(
@@ -20,6 +21,7 @@ export default function Page() {
   return (
     <>
       <header className="page-head">
+        <Lumi pose="detective" />
         <h1>What we keep, and why.</h1>
         <p>Your chats are private, there are no advertising cookies, and you can erase everything yourself.</p>
       </header>

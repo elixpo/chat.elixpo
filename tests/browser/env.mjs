@@ -16,6 +16,7 @@ export const ENV = {
   POLLINATIONS_API_KEY: "local",
   POLLINATIONS_BASE_URL: mock,
   CLOUDINARY_BASE_URL: mock,
+  PAGES_BASE_URL: mock,
   CLOUDINARY_CLOUD_NAME: "platform",
   CLOUDINARY_API_KEY: "key",
   CLOUDINARY_API_SECRET: "platform-secret",

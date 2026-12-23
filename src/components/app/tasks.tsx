@@ -104,6 +104,7 @@ const emptyDraft = (): Draft => ({
   monthDay: 1,
   creditLimit: 15,
   email: false,
+  research: false,
 });
 const draftFrom = (task: TaskView): Draft => ({
   ...task,
@@ -526,6 +527,13 @@ function TaskForm({
             />
           </label>
         </div>
+        <label className="switch-row task-email">
+          <span>
+            Write a research report
+            <small>Reads more pages and checks each citation. A higher credit limit lets it read more.</small>
+          </span>
+          <input type="checkbox" checked={draft.research} onChange={(e) => set({ research: e.target.checked })} />
+        </label>
         {canEmail && (
           <label className="switch-row task-email">
             <span>Email me when a result is ready</span>

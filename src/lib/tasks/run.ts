@@ -61,6 +61,7 @@ async function startRun(task: TaskRow, runId: string): Promise<string | null> {
       attachments: [],
       // After a plan ends, its pack is no longer there.
       pack: plan.packs.includes(task.pack) ? task.pack : "balanced",
+      focus: task.research ? "research" : undefined,
       timeZone: task.zone,
       unattended: true,
       creditLimit: task.credit_limit,

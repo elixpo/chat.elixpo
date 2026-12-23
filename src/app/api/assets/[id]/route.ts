@@ -3,7 +3,7 @@ import { getEnv } from "@/lib/server/env";
 import { errorResponse, HttpError, withUser } from "@/lib/server/http";
 import { type AssetRow, deleteAsset, openAsset, parseRange } from "@/lib/server/storage";
 
-/** Files load for their owner, and for anyone when shown in a shared chat. */
+/** Files load for their owner, and for anyone when shown in a shared chat or a published document. */
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;
@@ -14,7 +14,13 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       `SELECT a.*, COALESCE(c.is_shared, 0) OR EXISTS (
            SELECT 1 FROM conversations b JOIN messages m ON m.conversation_id = b.id
             WHERE b.user_id = a.user_id AND b.is_shared = 1 AND b.branched_from IS NOT NULL AND m.hidden = 0
-              AND instr(m.parts, '"id":"' || a.id || '"') > 0) AS shared FROM assets a
+              AND instr(m.parts, '"id":"' || a.id || '"') > 0)
+         OR EXISTS (
+           SELECT 1 FROM published p
+             JOIN artifacts d ON d.id = p.artifact_id AND d.kind = 'markdown'
+             JOIN artifact_versions v ON v.artifact_id = p.artifact_id AND v.version = p.version
+            WHERE p.user_id = a.user_id AND p.taken_down_at IS NULL
+              AND instr(v.content, '/api/assets/' || a.id) > 0) AS shared FROM assets a
          LEFT JOIN conversations c ON c.id = a.conversation_id WHERE a.id = ?`,
     )
       .bind(id)

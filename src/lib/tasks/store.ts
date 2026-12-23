@@ -19,6 +19,7 @@ export interface TaskRow {
   month_day: number | null;
   credit_limit: number;
   email: number;
+  research: number;
   status: "active" | "paused" | "done";
   reason: string | null;
   failures: number;
@@ -36,6 +37,8 @@ export interface TaskInput extends Schedule {
   pack: PackId;
   creditLimit: number;
   email: boolean;
+  /** Write a research report instead of an ordinary answer. */
+  research: boolean;
 }
 
 /** What the Tasks page works with. */
@@ -71,6 +74,7 @@ export const taskView = (row: TaskRow): TaskView => ({
   pack: row.pack,
   creditLimit: row.credit_limit,
   email: Boolean(row.email),
+  research: Boolean(row.research),
   status: row.status,
   reason: row.reason,
   nextRunAt: row.status === "active" ? row.next_run_at : null,
@@ -110,6 +114,7 @@ export function checkTask(input: Record<string, unknown>, plan: Plan): TaskInput
     pack,
     creditLimit,
     email: input.email === true,
+    research: input.research === true,
   };
 }
 
@@ -159,8 +164,8 @@ export async function createTask(userId: string, plan: Plan, input: TaskInput): 
   const { meta } = await db
     .prepare(
       `INSERT INTO tasks (id, user_id, title, prompt, pack, repeat, time, zone, date, days, month_day, credit_limit,
-         email, next_run_at, created_at, updated_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15
+         email, next_run_at, created_at, updated_at, research)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15, ?17
         WHERE (SELECT COUNT(*) FROM tasks WHERE user_id = ?2 AND status = 'active') < ?16`,
     )
     .bind(
@@ -180,6 +185,7 @@ export async function createTask(userId: string, plan: Plan, input: TaskInput): 
       nextRun(input),
       now,
       plan.tasks,
+      input.research ? 1 : 0,
     )
     .run();
   if (!meta.changes) throw planLimit(plan);
@@ -192,7 +198,7 @@ export async function editTask(userId: string, id: string, plan: Plan, input: Ta
   await (await getDb())
     .prepare(
       `UPDATE tasks SET title = ?, prompt = ?, pack = ?, repeat = ?, time = ?, zone = ?, date = ?, days = ?,
-         month_day = ?, credit_limit = ?, email = ?, next_run_at = ?, updated_at = ? WHERE id = ?`,
+         month_day = ?, credit_limit = ?, email = ?, research = ?, next_run_at = ?, updated_at = ? WHERE id = ?`,
     )
     .bind(
       input.title,
@@ -206,6 +212,7 @@ export async function editTask(userId: string, id: string, plan: Plan, input: Ta
       input.monthDay ?? null,
       input.creditLimit,
       input.email ? 1 : 0,
+      input.research ? 1 : 0,
       nextRun(input),
       Date.now(),
       id,

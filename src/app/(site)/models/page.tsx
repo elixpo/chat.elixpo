@@ -1,5 +1,6 @@
 import { ModelTable } from "@/components/site/model-table";
 import { TableWrap } from "@/components/site/parts";
+import { Lumi } from "@/components/ui/scene";
 import { findModel } from "@/lib/models/catalog";
 import { CHAT_MODELS, MEDIA_ROUTES, PACKS, PAID_MEDIA_ROUTES, VOICE_MODEL } from "@/lib/models/packs";
 import { getModels, recentChanges } from "@/lib/models/registry";
@@ -31,6 +32,7 @@ export default async function Page() {
   return (
     <>
       <header className="page-head">
+        <Lumi pose="telescope" />
         <h1>{models.length} models, checked four times a day.</h1>
         <p>The list comes from Pollinations. When a model is added, retired or changes price, it is recorded below.</p>
       </header>

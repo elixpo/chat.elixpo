@@ -63,7 +63,7 @@ Both speak the same events, so the interface does not change. The edge lane adds
 - Requests from another site are refused. Limits are counted in D1.
 - `read_page` opens public addresses only, checks every redirect, and only opens addresses the user, a search or an opened page supplied. A page cannot make the agent send data to an address it invented.
 - Connected apps: a tool that changes something waits for the person. See [CONNECTORS.md](CONNECTORS.md).
-- Artifacts run in a sandboxed frame with no network, cookies or storage.
+- Artifacts run in a sandboxed frame that cannot send requests or read cookies or storage. Published ones: [PUBLISHING.md](PUBLISHING.md).
 - Uploads are typed by their contents. HTML and SVG are never served as pages.
 - Webhooks are verified by signature and time. An older payment event cannot undo a newer one.
 - Files: see [STORAGE.md](STORAGE.md).

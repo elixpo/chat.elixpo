@@ -6,6 +6,7 @@ import {
   FileText,
   FolderClosed,
   GraduationCap,
+  LoaderCircle,
   Megaphone,
   MessageSquare,
   Plus,
@@ -167,6 +168,7 @@ export function ProjectView({ id }: { id: string }) {
   const [data, setData] = useState<{ project: Project; chats: Conversation[]; files: AssetRef[] } | null>(null);
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
+  const [step, setStep] = useState("");
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -250,14 +252,20 @@ export function ProjectView({ id }: { id: string }) {
                 event.target.value = "";
                 for (const file of chosen) {
                   try {
-                    const asset = await uploadFile(file, id);
+                    const asset = await uploadFile(file, id, (label) => setStep(`${file.name}: ${label}`));
                     setData((current) => current && { ...current, files: [...current.files, asset] });
                   } catch (reason) {
                     toast.error(`${file.name}: ${message(reason)}`);
                   }
                 }
+                setStep("");
               }}
             />
+            {step && (
+              <p className="working" role="status">
+                <LoaderCircle className="spin" size={16} /> {step}
+              </p>
+            )}
             {data.files.length ? (
               <ul className="rows">
                 {data.files.map((file) => (
@@ -295,7 +303,8 @@ export function ProjectView({ id }: { id: string }) {
               </ul>
             ) : (
               <p className="muted">
-                Text and code files added here are given to the agent in every chat in this project.
+                PDF, Office, text and code files added here are used in every chat in this project. Long files are
+                searched.
               </p>
             )}
           </section>

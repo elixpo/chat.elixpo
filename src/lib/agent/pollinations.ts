@@ -178,8 +178,19 @@ export async function complete(
   model: CatalogModel,
   messages: ChatMessage[],
   signal?: AbortSignal,
+  /** `maxTokens` includes thinking. */
+  limits: { maxTokens?: number; effort?: "none" | "low" } = {},
 ): Promise<{ text: string; citations: string[]; usage: TokenUsage }> {
-  const response = await postJson("/v1/chat/completions", { model: model.id, messages }, signal);
+  const response = await postJson(
+    "/v1/chat/completions",
+    {
+      model: model.id,
+      messages,
+      ...(limits.maxTokens ? { max_tokens: limits.maxTokens } : {}),
+      ...(limits.effort ? { reasoning_effort: limits.effort } : {}),
+    },
+    signal,
+  );
   const raw = (await response.json()) as any;
   return {
     text: raw.choices?.[0]?.message?.content ?? "",

@@ -11,6 +11,7 @@ import { claimTask, runDueTasks } from "@/lib/tasks/run";
 import { isTimeZone, nextRun, type Schedule, whenText as say, scheduleProblem } from "@/lib/tasks/schedule";
 import { requireTask } from "@/lib/tasks/store";
 import { startMock } from "./mock-pollinations.mjs";
+import { research } from "./mock-research.mjs";
 import { signIn, useMock, world } from "./setup";
 
 let mock: Awaited<ReturnType<typeof startMock>>;
@@ -134,6 +135,31 @@ test("a due task runs once as an ordinary chat and moves to its next time", asyn
   const messages = await getMessageViews(after.conversationId);
   expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
   expect(world.sql.prepare("SELECT title, unread FROM conversations").all()).toEqual([{ title: "News", unread: 1 }]);
+});
+
+test("a research task needs nobody to start it and stays inside its credit limit", async () => {
+  research.costly = true;
+  const reports: number[] = [];
+  for (const creditLimit of [3, 12, 40]) {
+    world.sql.exec("DELETE FROM research_runs; DELETE FROM usage_ledger; DELETE FROM tasks");
+    const { task } = await add({ research: true, creditLimit, prompt: "What is new in ocean exploration?" });
+    expect(task.research).toBe(true);
+    due(task.id);
+    expect((await callCron()).body.started).toBe(1);
+    const spent = Number(world.sql.prepare("SELECT SUM(credits) AS n FROM usage_ledger").get()?.n);
+    expect(spent, `limit ${creditLimit}`).toBeLessThanOrEqual(creditLimit);
+    const [after] = await tasks();
+    const [, answer] = await getMessageViews(after.conversationId);
+    const made = answer.parts.some((part) => part.type === "artifact");
+    if (made) {
+      reports.push(creditLimit);
+      expect(answer.parts.find((part) => part.type === "plan")).toMatchObject({ plan: { state: "started" } });
+      expect(after.reason).toBeNull();
+    } else expect(after.reason).toContain("credit limit");
+  }
+  research.costly = false;
+  expect(reports).toContain(40);
+  expect(reports).not.toContain(3);
 });
 
 test("a task cannot be claimed twice", async () => {

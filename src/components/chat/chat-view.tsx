@@ -3,17 +3,21 @@
 import { AppWindow, FileSearch, GitBranch, ImagePlus, Link2, MessageCircleDashed, Mic, Share2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
 import { EditableName } from "@/components/ui/editable-name";
+import { Lumi } from "@/components/ui/scene";
 import { type ArtifactRef, type AssetRef, partsToText } from "@/lib/agent/events";
 import type { Conversation } from "@/lib/chat/db";
 import { useAgent } from "@/lib/chat/use-agent";
 import { api, message } from "@/lib/client";
+import { documentType } from "@/lib/documents/shared";
 import { ArtifactPanel, type LoadedArtifact } from "./artifact-panel";
 import { assetUrl } from "./asset";
+import { CitedFiles } from "./citations";
 import { Composer } from "./composer";
+import { DocumentPanel } from "./document-view";
 import { Message } from "./message";
 import { useModelChoice } from "./model-picker";
 import { VoiceCall } from "./voice-call";
@@ -95,12 +99,40 @@ export function ChatView({
       toast.error(message(error));
     }
   };
+  const [opened, setOpened] = useState<{ asset: AssetRef; at?: string; key: number } | null>(null);
+  const openDocument = useCallback((asset: AssetRef, at?: string) => {
+    setPanel(null);
+    setOpened((current) => ({ asset, at, key: (current?.key ?? 0) + 1 }));
+  }, []);
+  const openArtifact = useCallback((artifact: ArtifactRef | LoadedArtifact) => {
+    setOpened(null);
+    setPanel(artifact);
+  }, []);
+  // Files of the project can be cited too.
+  const [projectFiles, setProjectFiles] = useState<AssetRef[]>([]);
+  const project = chat?.project_id ?? projectId;
+  useEffect(() => {
+    if (!project) return;
+    api<{ files: AssetRef[] }>(`/api/projects/${project}`)
+      .then(({ files }) => setProjectFiles(files))
+      .catch(() => {});
+  }, [project]);
+  const attached = JSON.stringify(
+    messages.flatMap((m) =>
+      m.role === "user" ? m.parts.flatMap((p) => (p.type === "asset" && p.asset.kind === "file" ? [p.asset] : [])) : [],
+    ),
+  );
+  const cited = useMemo(
+    () => ({ files: [...(JSON.parse(attached) as AssetRef[]), ...projectFiles], open: openDocument }),
+    [attached, projectFiles, openDocument],
+  );
   const openFile = async (asset: AssetRef) => {
+    if (documentType(asset.mime)) return openDocument(asset);
     try {
       const response = await fetch(assetUrl(asset.id));
       if (!response.ok) throw new Error();
       const content = await response.text();
-      setPanel({ id: asset.id, title: asset.name, kind: "code", version: 1, content });
+      openArtifact({ id: asset.id, title: asset.name, kind: "code", version: 1, content });
     } catch {
       toast.error("That file could not be opened.");
     }
@@ -124,8 +156,8 @@ export function ChatView({
   useEffect(() => {
     if (!running) return;
     const made = lastParts?.findLast((part) => part.type === "artifact");
-    if (made?.type === "artifact") setPanel(made.artifact);
-  }, [running, lastParts]);
+    if (made?.type === "artifact") openArtifact(made.artifact);
+  }, [running, lastParts, openArtifact]);
 
   const { send, showVersion } = agent;
   const branch = async (messageId: string) => {
@@ -149,8 +181,10 @@ export function ChatView({
     (messageId: string, text: string) => {
       const original = messages.find((m) => m.id === messageId);
       const attachments = original?.parts.flatMap((part) => (part.type === "asset" ? [part.asset] : []));
+      const used = original?.parts.find((part) => part.type === "skill");
       follow.current = true;
-      send({ text, attachments, ...choice, editMessageId: messageId });
+      const skill = used?.type === "skill" ? used.skill : undefined;
+      send({ text, attachments, ...choice, skill, editMessageId: messageId });
     },
     [messages, choice, send],
   );
@@ -173,11 +207,12 @@ export function ChatView({
       onChoice={changeChoice}
       onStop={() => agent.stop().catch((error) => toast.error(message(error)))}
       onCall={temporary ? undefined : () => setCalling(true)}
-      onSend={(text, attachments, focus, uploads) => {
+      projectId={chat ? (chat.project_id ?? undefined) : projectId}
+      onSend={(text, attachments, focus, uploads, skill) => {
         follow.current = true;
         // The composer moves to the bottom of the page and must start empty there.
         if (starter.text) setStarter((s) => ({ text: "", key: s.key + 1 }));
-        send({ text, attachments, uploads, ...choice, focus, projectId });
+        send({ text, attachments, uploads, ...choice, focus, skill, projectId });
       }}
     />
   );
@@ -218,6 +253,7 @@ export function ChatView({
             </div>
           )}
           <div className="welcome" data-temporary={temporary}>
+            <Lumi pose={temporary ? "ninja" : "hello"} />
             {temporary ? (
               <>
                 <h1>
@@ -250,7 +286,7 @@ export function ChatView({
 
   const title = chat?.title ?? (messages[0] ? partsToText(messages[0].parts).slice(0, 60) : "");
   return (
-    <div className="chat" data-panel={Boolean(panel)} data-temporary={temporary}>
+    <div className="chat" data-panel={Boolean(panel || opened)} data-temporary={temporary}>
       <div className="chat-col">
         <header className="chat-head">
           <h1>
@@ -295,23 +331,35 @@ export function ChatView({
                 )}
               </p>
             )}
-            {messages.map((item, index) => {
-              const isLast = index === messages.length - 1;
-              return (
-                <Message
-                  key={item.id}
-                  message={item}
-                  live={running && isLast}
-                  progress={isLast ? agent.progress : ""}
-                  onOpenArtifact={setPanel}
-                  onOpenFile={openFile}
-                  onEdit={running ? undefined : (text) => edit(item.id, text)}
-                  onVersion={running ? undefined : version}
-                  onBranch={running || temporary ? undefined : () => branch(item.id)}
-                  onRegenerate={!running && isLast ? () => send({ text: "", ...choice, regenerate: true }) : undefined}
-                />
-              );
-            })}
+            <CitedFiles.Provider value={cited}>
+              {messages.map((item, index) => {
+                const isLast = index === messages.length - 1;
+                return (
+                  <Message
+                    key={item.id}
+                    message={item}
+                    live={running && isLast}
+                    progress={isLast ? agent.progress : ""}
+                    onOpenArtifact={openArtifact}
+                    onOpenFile={openFile}
+                    onResearch={
+                      running
+                        ? undefined
+                        : (research) => {
+                            follow.current = true;
+                            send({ text: "", ...choice, research });
+                          }
+                    }
+                    onEdit={running ? undefined : (text) => edit(item.id, text)}
+                    onVersion={running ? undefined : version}
+                    onBranch={running || temporary ? undefined : () => branch(item.id)}
+                    onRegenerate={
+                      !running && isLast ? () => send({ text: "", ...choice, regenerate: true }) : undefined
+                    }
+                  />
+                );
+              })}
+            </CitedFiles.Provider>
             {agent.error && (
               <div className="notice" role="alert">
                 <span>{agent.error.message}</span>
@@ -341,10 +389,12 @@ export function ChatView({
         </div>
         {agent.error?.code !== "load" && composer}
       </div>
+      {opened && <DocumentPanel key={opened.key} asset={opened.asset} at={opened.at} onClose={() => setOpened(null)} />}
       {panel && (
         <ArtifactPanel
           key={panel.id}
           artifact={panel}
+          canPublish={!temporary}
           loaded={"content" in panel ? panel : undefined}
           onClose={() => setPanel(null)}
         />

@@ -1,6 +1,7 @@
 import { Check, Minus } from "lucide-react";
 import { JsonLd, Questions, TableWrap } from "@/components/site/parts";
 import { CreditPacks, Plans } from "@/components/site/plans";
+import { Lumi } from "@/components/ui/scene";
 import { creditsFor, PLANS, type Plan, type Usage } from "@/lib/billing/plans";
 import { findModel } from "@/lib/models/catalog";
 import { type MediaTask, PACKS, VOICE_MODEL } from "@/lib/models/packs";
@@ -69,6 +70,7 @@ export default async function Page() {
     <>
       <JsonLd data={faqJsonLd(questions)} />
       <header className="page-head">
+        <Lumi pose="gift" />
         <h1>Free to start. Paid plans for heavier work.</h1>
         <p>Every plan has a daily credit allowance that refills at midnight UTC.</p>
       </header>

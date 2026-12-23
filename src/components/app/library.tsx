@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Search } from "lucide-react";
+import { AudioLines, Globe, Search } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -63,6 +63,9 @@ export function Library() {
     <div className="app-page">
       <header className="toolbar">
         <h1>Library</h1>
+        <Link className="btn library-published" href="/library/published">
+          <Globe size={16} /> Published pages
+        </Link>
         <label className="search-field">
           <Search size={16} />
           <input
@@ -132,7 +135,12 @@ export function Library() {
                 <audio controls preload="none" src={assetUrl(item.id)} />
               </div>
             ) : (
-              <button type="button" className="gallery-open" onClick={() => setOpen(item)}>
+              <button
+                type="button"
+                className="gallery-open"
+                aria-label={`Open ${item.prompt || item.name}`}
+                onClick={() => setOpen(item)}
+              >
                 <Thumb item={item} />
               </button>
             )}

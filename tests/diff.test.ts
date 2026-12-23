@@ -1,64 +1,72 @@
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, test } from "vitest";
-import { parsePatch } from "@/lib/code/diff";
+import { compare, compareWords, countChanges, diffRows } from "@/lib/diff";
 
-test("a real patch from Git is read line by line", () => {
-  const folder = mkdtempSync(join(tmpdir(), "diff-"));
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-C", folder, "-c", "user.name=a", "-c", "user.email=a@example.com", ...args], {
-      encoding: "utf8",
+/** Applies the edits, which must give back both texts exactly. */
+function check(a: string[], b: string[], max?: number) {
+  const ops = compare(a, b, max);
+  expect(ops.flatMap(([kind, i]) => (kind === "add" ? [] : [a[i]]))).toEqual(a);
+  expect(ops.flatMap(([kind, , j]) => (kind === "del" ? [] : [b[j]]))).toEqual(b);
+  for (const [kind, i, j] of ops) if (kind === "same") expect(a[i]).toBe(b[j]);
+  return ops.filter(([kind]) => kind !== "same").length;
+}
+
+/** The fewest edits, worked out the slow and obvious way. */
+function fewest(a: string[], b: string[]) {
+  const row = Array.from({ length: b.length + 1 }, () => 0);
+  for (const x of a) {
+    let corner = 0;
+    b.forEach((y, j) => {
+      const above = row[j + 1];
+      row[j + 1] = x === y ? corner + 1 : Math.max(above, row[j]);
+      corner = above;
     });
-  try {
-    const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
-    git("init", "-q");
-    mkdirSync(join(folder, "a b"));
-    writeFileSync(join(folder, "a b/long.txt"), `${lines.join("\n")}\n`);
-    writeFileSync(join(folder, "query.sql"), "-- old\nselect 1;");
-    writeFileSync(join(folder, "gone.txt"), "bye\n");
-    writeFileSync(join(folder, "run.sh"), "echo\n");
-    git("add", "-A");
-    git("commit", "-qm", "one");
-    lines[1] = "changed";
-    lines.splice(25, 1);
-    writeFileSync(join(folder, "a b/long.txt"), `${lines.join("\n")}\n`);
-    // The removed line shows as "--- old" and the added one as "+++ new".
-    writeFileSync(join(folder, "query.sql"), "++ new\nselect 1;");
-    rmSync(join(folder, "gone.txt"));
-    chmodSync(join(folder, "run.sh"), 0o755);
-    writeFileSync(join(folder, 'say "hi"\tü.txt'), "<b>\n");
-    writeFileSync(join(folder, "pic.png"), Buffer.from([0, 1, 2, 0, 255]));
-    git("add", "-A");
-    const files = parsePatch(git("-c", "core.quotePath=off", "diff", "--cached", "--no-renames", "--binary"));
-    const byPath = new Map(files.map((file) => [file.path, file]));
-    expect([...byPath.keys()].sort()).toEqual(
-      ["a b/long.txt", "gone.txt", "pic.png", "query.sql", "run.sh", 'say "hi"\tü.txt'].sort(),
-    );
+  }
+  return a.length + b.length - 2 * row[b.length];
+}
 
-    const long = byPath.get("a b/long.txt")!.lines;
-    expect(long.filter((line) => line.kind === "hunk")).toHaveLength(2);
-    expect(long).toContainEqual({ kind: "remove", before: 2, after: null, text: "line 2" });
-    expect(long).toContainEqual({ kind: "add", before: null, after: 2, text: "changed" });
-    expect(long).toContainEqual({ kind: "remove", before: 26, after: null, text: "line 26" });
-    expect(long).toContainEqual({ kind: "same", before: 27, after: 26, text: "line 27" });
-
-    expect(byPath.get("query.sql")!.lines.slice(1)).toEqual([
-      { kind: "remove", before: 1, after: null, text: "-- old" },
-      { kind: "add", before: null, after: 1, text: "++ new" },
-      { kind: "same", before: 2, after: 2, text: "select 1;" },
-    ]);
-    expect(byPath.get("gone.txt")!.lines.slice(1)).toEqual([{ kind: "remove", before: 1, after: null, text: "bye" }]);
-    expect(byPath.get("pic.png")).toMatchObject({ binary: true, lines: [] });
-    expect(byPath.get("run.sh")!.lines).toEqual([]);
-    expect(byPath.get('say "hi"\tü.txt')!.lines.at(-1)?.text).toBe("<b>");
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
+test("every diff rebuilds both texts and has the fewest edits", () => {
+  let seed = 7;
+  const random = (n: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  for (let round = 0; round < 600; round++) {
+    const make = () => Array.from({ length: random(14) }, () => "abcd"[random(4)]);
+    const a = make();
+    const b = round % 2 ? make() : a.filter(() => random(4) > 0);
+    expect(check(a, b), `${a.join("")} to ${b.join("")}`).toBe(fewest(a, b));
   }
 });
 
-test("text that is not a patch gives nothing", () => {
-  expect(parsePatch("")).toEqual([]);
-  expect(parsePatch("@@ -1 +1 @@\n-a\n+b")).toEqual([]);
+test("a very large change is still correct, only coarser", () => {
+  const a = Array.from({ length: 6000 }, (_, i) => `old ${i}`);
+  const b = Array.from({ length: 6000 }, (_, i) => `new ${i}`);
+  const started = Date.now();
+  expect(check(["same", ...a, "end"], ["same", ...b, "end"])).toBe(12_000);
+  expect(Date.now() - started).toBeLessThan(3000);
+  check([..."abcabba"], [..."cbabac"], 2);
+});
+
+test("changed words are marked, and unlike lines are marked whole", () => {
+  const [left, right] = compareWords("The quick brown fox jumps", "The quick red fox leaps");
+  expect(left.filter((p) => p.changed).map((p) => p.text)).toEqual(["brown", "jumps"]);
+  expect(right.filter((p) => p.changed).map((p) => p.text)).toEqual(["red", "leaps"]);
+  expect(compareWords("alpha beta", "1234 5678")).toEqual([
+    [{ text: "alpha beta", changed: true }],
+    [{ text: "1234 5678", changed: true }],
+  ]);
+});
+
+test("rows pair replaced lines and keep both line numbers", () => {
+  const rows = diffRows("a\nold line here\nc\nd", "a\nnew line here\nextra\nc\r\nd");
+  expect(rows.map((r) => [r.same, r.left?.line, r.right?.line])).toEqual([
+    [true, 1, 1],
+    [false, 2, 2],
+    [false, undefined, 3],
+    [true, 3, 4],
+    [true, 4, 5],
+  ]);
+  expect(countChanges(rows)).toEqual({ added: 2, removed: 1 });
+  expect(diffRows("x", "x").every((r) => r.same)).toBe(true);
+  expect(countChanges(diffRows("", "a\nb"))).toEqual({ added: 2, removed: 1 });
 });

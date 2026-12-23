@@ -27,10 +27,14 @@ import { CRUMB_TOOLS } from "../code/labels";
 import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
+import { isResearch, PlanCard, type ResearchStart, ResearchSteps } from "./research";
+import { SkillsUsed } from "./skill-menu";
 
 const TOOL_LABELS: Record<string, string> = {
   web_search: "Searched the web",
   read_page: "Read a page",
+  search_files: "Searched the files",
+  read_file_pages: "Read a file",
   generate_image: "Made an image",
   edit_image: "Edited an image",
   generate_video: "Made a video",
@@ -42,6 +46,9 @@ const TOOL_LABELS: Record<string, string> = {
   remember: "Saved a memory",
   run_python: "Ran Python",
   ...CRUMB_TOOLS,
+  load_skill: "Used a skill",
+  read_skill_file: "Read a skill file",
+  create_skill: "Saved a skill",
   create_task: "Scheduled a task",
 };
 
@@ -197,6 +204,8 @@ function Steps({ steps, live, last }: { steps: Step[]; live: boolean; last: bool
   );
 }
 
+const KIND_LABELS: Partial<Record<ArtifactRef["kind"], string>> = { mermaid: "diagram", react: "app" };
+
 export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOpen: (artifact: ArtifactRef) => void }) {
   return (
     <button type="button" className="artifact-card" onClick={() => onOpen(artifact)}>
@@ -204,7 +213,8 @@ export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOp
       <span>
         <strong>{artifact.title}</strong>
         <small className="meta">
-          {artifact.kind === "code" ? (artifact.language ?? "code") : artifact.kind} · version {artifact.version}
+          {artifact.kind === "code" ? (artifact.language ?? "code") : (KIND_LABELS[artifact.kind] ?? artifact.kind)} ·
+          version {artifact.version}
         </small>
       </span>
     </button>
@@ -272,6 +282,7 @@ export function Message({
   onOpenFile,
   onRegenerate,
   onEdit,
+  onResearch,
   onVersion,
   onBranch,
 }: {
@@ -281,6 +292,7 @@ export function Message({
   readOnly?: boolean;
   onOpenArtifact: (artifact: ArtifactRef | LoadedArtifact) => void;
   onOpenFile?: (asset: AssetRef) => void;
+  onResearch?: (start: ResearchStart) => void;
 } & MessageActions) {
   const [draft, setDraft] = useState<string | null>(null);
   const [rating, setRating] = useState(message.rating ?? 0);
@@ -309,6 +321,7 @@ export function Message({
             )
           ) : null,
         )}
+        <SkillsUsed parts={message.parts} />
         {draft === null ? (
           text && <div className="bubble">{text}</div>
         ) : (
@@ -387,15 +400,21 @@ export function Message({
   return (
     <article className="turn" aria-label="Elixpo" aria-busy={live}>
       {group(message.parts).map((part, index, all) => {
+        if (part.type === "plan") return <PlanCard key={part.plan.id} plan={part.plan} onStart={onResearch} />;
+        if (part.type === "steps" && part.steps.some(isResearch))
+          return <ResearchSteps key={`steps-${index}`} steps={part.steps.filter(isResearch)} live={live} />;
         if (part.type === "steps")
           return <Steps key={`steps-${index}`} steps={part.steps} live={live} last={index === all.length - 1} />;
         if (part.type === "text") return <Markdown key={`text-${index}`} text={part.text} />;
         if (part.type === "asset") return <AssetFigure key={part.asset.id} asset={part.asset} />;
+        if (part.type === "skill") return null;
         return <ArtifactCard key={part.artifact.id} artifact={part.artifact} onOpen={onOpenArtifact} />;
       })}
+      <SkillsUsed parts={message.parts} />
       {live &&
         (progress || last?.type !== "text") &&
-        !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) && (
+        !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) &&
+        last?.type !== "plan" && (
           <p className="working" role="status">
             <LoaderCircle className="spin" size={16} /> {progress || "Working"}
           </p>
@@ -404,7 +423,7 @@ export function Message({
       {!live && message.status === "limit" && (
         <p className="meta">This turn reached its step limit. Ask to continue.</p>
       )}
-      {!live && !readOnly && (
+      {!live && !readOnly && (text || onRegenerate) && (
         <div className="turn-actions">
           {text && <CopyButton text={text} />}
           <button

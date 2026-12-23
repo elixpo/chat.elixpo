@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HeroPrompt } from "@/components/site/hero-prompt";
 import { JsonLd, Questions } from "@/components/site/parts";
+import { Lumi } from "@/components/ui/scene";
 import { PLANS } from "@/lib/billing/plans";
 import { PACKS } from "@/lib/models/packs";
 import { ELIXPO_APPS, FIRST_QUESTIONS, faqJsonLd, pageMetadata, REPO_URL, SITE_URL } from "@/lib/site";
@@ -103,6 +104,7 @@ export default function Home() {
         </div>
         <nav className="hero-objects" aria-label="Start with">
           <span className="orbit orbit-one" />
+          <Lumi pose="hello" />
           <Link className="object object-image" href="/studio?mode=image">
             <ImageIcon size={24} />
             Make an image

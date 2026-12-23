@@ -153,6 +153,8 @@ export async function deleteConversation(userId: string, id: string): Promise<vo
   await db.batch([
     db.prepare("DELETE FROM messages WHERE conversation_id = ?").bind(id),
     db.prepare("DELETE FROM conversations WHERE id = ?").bind(id),
+    // The row stays, so the day's report is not given back. What was asked goes.
+    db.prepare("UPDATE research_runs SET question = '', title = '' WHERE conversation_id = ?").bind(id),
   ]);
 }
 

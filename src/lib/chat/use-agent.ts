@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type AgentEvent, type AssetRef, applyEvent, type Part } from "@/lib/agent/events";
 import { ApiError, api, failure, message } from "@/lib/client";
 import type { Effort, Focus, PackId } from "@/lib/models/packs";
+import type { SkillRef } from "@/lib/skills/types";
 import type { Conversation, MessageView } from "./db";
 import { onNews, tellTabs } from "./news";
 
@@ -16,9 +17,12 @@ export interface SendOptions {
   model?: string;
   effort?: Effort;
   focus?: Focus;
+  skill?: SkillRef;
   projectId?: string;
   editMessageId?: string;
   regenerate?: boolean;
+  /** Starts a research plan. No message of the person is added. */
+  research?: { id: string; questions: string[]; answer: string };
 }
 
 export interface Origin {
@@ -245,10 +249,12 @@ export function useAgent(initialId?: string, temporary = false) {
       setError(null);
       const draft = draftOf("assistant");
       const asked = draftOf("user", [
+        ...(options.skill ? [{ type: "skill", skill: options.skill } as Part] : []),
         ...(options.attachments ?? []).map((asset): Part => ({ type: "asset", asset })),
         ...(options.text ? [{ type: "text", text: options.text } as Part] : []),
       ]);
       setMessages((current) => {
+        if (options.research) return [...current, draft];
         if (options.regenerate) {
           const lastUser = current.map((m) => m.role).lastIndexOf("user");
           return [...current.slice(0, lastUser + 1), draft];
@@ -267,6 +273,7 @@ export function useAgent(initialId?: string, temporary = false) {
             model: options.model || undefined,
             effort: options.effort,
             focus: options.focus,
+            skill: options.skill?.id,
             attachments: options.attachments?.map((a) => a.id),
             uploads: temporary ? options.uploads : undefined,
             temporary: temporary && !chatId.current ? true : undefined,
@@ -274,6 +281,7 @@ export function useAgent(initialId?: string, temporary = false) {
             project_id: chatId.current ? undefined : options.projectId,
             edit_message_id: options.editMessageId,
             regenerate: options.regenerate,
+            research: options.research,
             time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           }),
         });

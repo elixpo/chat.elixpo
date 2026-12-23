@@ -1,5 +1,7 @@
 // Imported by the Worker entry too, so it takes the database and uses no "@/" paths.
 import { type AgentEvent, applyEvent, type Part, partsToText } from "../agent/events";
+import type { AcceptedRun } from "../research/plan";
+import { endResearch } from "../research/settle";
 import { showPath } from "./versions";
 
 /** What a turn was asked to do. Kept with its run, without the message itself. */
@@ -11,6 +13,8 @@ export interface RunRequest {
   effort?: string;
   focus?: string;
   model?: string;
+  /** The research plan this turn carries out. */
+  research?: AcceptedRun;
   timeZone?: string;
   /** Write a title from the question. */
   title?: boolean;
@@ -51,6 +55,7 @@ export async function closeLost(
     .run();
   if (run && meta.changes) {
     const parts = settleParts(lines.map((line) => JSON.parse(line) as AgentEvent).reduce(applyEvent, [] as Part[]));
+    await endResearch(db, runId, parts.some((part) => part.type === "artifact") ? "done" : "failed");
     if (parts.length && request.answerId) {
       await db
         .prepare(

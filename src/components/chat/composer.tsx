@@ -4,6 +4,7 @@ import {
   AppWindow,
   ArrowUp,
   AudioLines,
+  BookMarked,
   FileText,
   Globe,
   ImageIcon,
@@ -26,12 +27,17 @@ import { Menu, MenuItem, MenuLabel, MenuLine } from "@/components/ui/menu";
 import type { AssetRef } from "@/lib/agent/events";
 import { api, message } from "@/lib/client";
 import { FOCUSES, type Focus } from "@/lib/models/packs";
+import type { SkillRef } from "@/lib/skills/types";
 import { assetUrl } from "./asset";
 import { LibraryPicker } from "./library-picker";
 import { type ModelChoice, ModelPicker } from "./model-picker";
+import { useSkillMenu } from "./skill-menu";
+import { uploadFile } from "./upload";
+
+export { uploadFile };
 
 const FOCUS_MENU: Record<Focus, { icon: typeof Globe; note: string }> = {
-  research: { icon: Globe, note: "Several searches, with sources" },
+  research: { icon: Globe, note: "Plans first, then writes a checked report" },
   image: { icon: ImageIcon, note: "Draw or edit a picture" },
   video: { icon: Video, note: "A clip of up to 10 seconds" },
   document: { icon: NotebookPen, note: "Opens beside the chat" },
@@ -46,16 +52,10 @@ const isLong = (text: string) => text.length > LONG_PASTE.characters || text.spl
 /** Leaves a file for the next message box that opens. Library uses it for "Use in chat". */
 export const carryToChat = (asset: AssetRef) => sessionStorage.setItem("attach", JSON.stringify(asset));
 
-export async function uploadFile(file: File, projectId?: string): Promise<AssetRef> {
-  const form = new FormData();
-  form.set("file", file);
-  if (projectId) form.set("project_id", projectId);
-  return (await api<{ asset: AssetRef }>("/api/assets", { body: form })).asset;
-}
-
 export function Composer({
   running,
   initialText = "",
+  projectId,
   choice,
   onChoice,
   onSend,
@@ -64,9 +64,10 @@ export function Composer({
 }: {
   running: boolean;
   initialText?: string;
+  projectId?: string;
   choice: ModelChoice;
   onChoice: (change: Partial<ModelChoice>) => void;
-  onSend: (text: string, attachments: AssetRef[], focus?: Focus, uploads?: string[]) => void;
+  onSend: (text: string, attachments: AssetRef[], focus?: Focus, uploads?: string[], skill?: SkillRef) => void;
   onStop: () => void;
   /** Left out where a call cannot be started. */
   onCall?: () => void;
@@ -82,8 +83,11 @@ export function Composer({
   const uploaded = useRef(new Set<string>());
   const [library, setLibrary] = useState(false);
   const [uploading, setUploading] = useState(0);
+  /** What is happening to each file that is still being read, by name. */
+  const [steps, setSteps] = useState<Record<string, string>>({});
   const [drag, setDrag] = useState(false);
   const [recording, setRecording] = useState<"off" | "on" | "busy">("off");
+  const skills = useSkillMenu(text, setText, projectId);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -118,13 +122,16 @@ export function Composer({
     await Promise.all(
       chosen.map(async (file) => {
         try {
-          const asset = await uploadFile(file);
+          const asset = await uploadFile(file, undefined, (label) =>
+            setSteps((all) => ({ ...all, [file.name]: label })),
+          );
           uploaded.current.add(asset.id);
           setFiles((current) => [...current, asset]);
         } catch (error) {
           toast.error(`${file.name}: ${message(error)}`);
         } finally {
           setUploading((n) => n - 1);
+          setSteps(({ [file.name]: _, ...rest }) => rest);
         }
       }),
     );
@@ -192,7 +199,9 @@ export function Composer({
       files,
       focus ?? undefined,
       files.flatMap((file) => (uploaded.current.has(file.id) ? [file.id] : [])),
+      skills.skill ?? undefined,
     );
+    skills.clear();
     setFocus(null);
     setText("");
     setFiles([]);
@@ -201,6 +210,7 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
+      {skills.menu}
       <form
         className="composer"
         data-drag={drag}
@@ -244,7 +254,16 @@ export function Composer({
                 </button>
               </span>
             ))}
-            {uploading > 0 && (
+            {Object.entries(steps).map(([name, label]) => (
+              <span className="attachment attachment-step" key={name} role="status">
+                <LoaderCircle className="spin" size={16} />
+                <span>
+                  {name}
+                  <small>{label}</small>
+                </span>
+              </span>
+            ))}
+            {uploading > Object.keys(steps).length && (
               <span className="attachment" role="status">
                 <LoaderCircle className="spin" size={16} /> <span>Uploading</span>
               </span>
@@ -271,7 +290,9 @@ export function Composer({
               attachPaste(body);
             }
           }}
+          {...skills.aria}
           onKeyDown={(event) => {
+            if (skills.onKeyDown(event)) return;
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               submit();
@@ -283,7 +304,7 @@ export function Composer({
             <Menu className="icon-btn" label="Add" trigger={<Plus size={20} />}>
               <MenuItem
                 icon={<Paperclip size={17} />}
-                note="Pictures, recordings, text and code"
+                note="PDF, Word, Excel, PowerPoint, pictures, sound, text"
                 onSelect={() => picker.current?.click()}
               >
                 Files from this device
@@ -294,6 +315,13 @@ export function Composer({
                 onSelect={() => setLibrary(true)}
               >
                 From your library
+              </MenuItem>
+              <MenuItem
+                icon={<BookMarked size={17} />}
+                note="Type / to use one"
+                onSelect={() => router.push("/skills")}
+              >
+                Skills
               </MenuItem>
               <MenuItem
                 icon={<Plug size={17} />}
@@ -333,6 +361,7 @@ export function Composer({
                 event.target.value = "";
               }}
             />
+            {skills.chip}
             {FocusIcon && focus && (
               <button type="button" className="focus-chip" title="Remove" onClick={() => setFocus(null)}>
                 <FocusIcon size={15} /> {FOCUSES[focus].name} <X size={13} />

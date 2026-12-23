@@ -6,10 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AssetFigure, assetUrl, Player } from "@/components/chat/asset";
 import { carryToChat } from "@/components/chat/composer";
+import { DocumentView } from "@/components/chat/document-view";
 import { CopyButton } from "@/components/chat/markdown";
 import { confirm } from "@/components/ui/confirm";
 import type { AssetRef } from "@/lib/agent/events";
 import { api, message } from "@/lib/client";
+import { documentType } from "@/lib/documents/shared";
 
 export interface LibraryItem extends AssetRef {
   origin: "upload" | "generated";
@@ -57,6 +59,7 @@ export function Thumb({ item }: { item: AssetRef }) {
   return (
     <span className="thumb-file">
       <FileText size={26} />
+      {documentType(item.mime) && <small>{documentType(item.mime)?.toUpperCase()}</small>}
     </span>
   );
 }
@@ -72,7 +75,11 @@ export function AssetViewer({
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => {
+    dialog.current?.showModal();
+    // A page number box in focus would open the keyboard on a phone.
+    dialog.current?.querySelector<HTMLElement>(".viewer-close")?.focus();
+  }, []);
   const attachable = item.kind === "image" || item.kind === "file";
 
   return (
@@ -84,8 +91,9 @@ export function AssetViewer({
       onClose={onClose}
       onClick={(event) => event.target === dialog.current && dialog.current?.close()}
     >
-      <div className="viewer-media">
-        {item.kind === "file" && <AssetFigure asset={item} />}
+      <div className="viewer-media" data-document={item.kind === "file" && Boolean(documentType(item.mime))}>
+        {item.kind === "file" &&
+          (documentType(item.mime) ? <DocumentView asset={item} /> : <AssetFigure asset={item} />)}
         {item.kind === "image" && <Thumb item={item} />}
         {(item.kind === "video" || item.kind === "audio") && <Player asset={item} />}
       </div>

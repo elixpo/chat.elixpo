@@ -1,6 +1,7 @@
 // The Worker entry: serves the OpenNext app, runs its scheduled work and owns running turns.
 // @ts-expect-error Written by the OpenNext build.
 import app from "../.open-next/worker.js";
+import { handlePages, isPagesHost } from "../src/lib/publish/pages";
 import { turnRoom } from "./turn-room";
 import { handleVoice, isVoiceCall } from "./voice";
 
@@ -17,6 +18,8 @@ const JOBS: Record<string, string[]> = {
 
 export default {
   fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+    // First, so that nothing of the app can be reached on that host.
+    if (isPagesHost(request, env)) return handlePages(request, env);
     if (isVoiceCall(request)) return handleVoice(request, env, ctx, (inner) => app.fetch(inner, env, ctx));
     return app.fetch(request, env, ctx);
   },

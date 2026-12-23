@@ -36,6 +36,9 @@ interface CloudflareEnv {
   CRUMB_RELEASE_URL?: string;
   CRUMB_RELEASE_SHA256?: string;
   GITHUB_API_URL?: string;
+  /** Another host for published pages that run code (docs/PUBLISHING.md). */
+  PUBLISHED_ORIGIN?: string;
+  MODERATION_SECRET?: string;
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
   CLOUDINARY_API_SECRET?: string;
@@ -43,4 +46,6 @@ interface CloudflareEnv {
   CLOUDINARY_OAUTH_CLIENT_SECRET?: string;
   CLOUDINARY_CONNECTION_ENCRYPTION_KEY?: string;
   CLOUDINARY_BASE_URL?: string;
+  /** Local only: answers for every web page. */
+  PAGES_BASE_URL?: string;
 }

@@ -4,7 +4,7 @@
  * POLLINATIONS_BASE_URL=http://127.0.0.1:4010
  *
  * The last user message picks the behaviour: "search", "draw", "app", "speak",
- * "remember", "schedule", "slow", "down" (first model fails), anything else is plain text.
+ * "remember", "minutes" (loads a skill), "newskill", "diagram", "component", "handbook", "schedule", "slow", "down" (first model fails), anything else is plain text.
  *
  * It also runs sandboxes and answers for GitHub: see mock-sandbox.mjs.
  * It also answers for Cloudinary: set CLOUDINARY_BASE_URL to the same address.
@@ -13,6 +13,8 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
+import { askFile, embeddings, readPicture } from "./mock-documents.mjs";
+import { mostUsage, research, researchReply, researchSearch, webPage } from "./mock-research.mjs";
 import { mockGithub, mockSandboxes } from "./mock-sandbox.mjs";
 
 const chunk = (type, data) => {
@@ -97,6 +99,34 @@ Path("sales.png").write_bytes(
 print(f"Kept {len(clean)} of {len(rows)} rows")
 for region, value in totals:
     print(f"{region:<8}{value:>8.0f}")`;
+const COMPONENT = `import { useState } from "react";
+
+export default function Tips() {
+  const [bill, setBill] = useState<number>(40);
+  return (
+    <main style={{ padding: 32 }}>
+      <h1>Tip helper</h1>
+      <label>
+        Bill <input type="number" value={bill} onChange={(event) => setBill(Number(event.target.value))} />
+      </label>
+      <p>A tip of 15% is {(bill * 0.15).toFixed(2)}</p>
+    </main>
+  );
+}`;
+const HANDBOOK = `# Garden handbook
+
+Water the beds **twice a week** in summer.
+
+## Tools
+
+| Tool | Where |
+|---|---|
+| Spade | Shed |
+| Hose | Back wall |
+
+1. Weed the beds
+2. Water them
+3. Lock the shed`;
 
 const PLANS = {
   analyse: [{ name: "run_python", args: { purpose: "Clean the sales and chart them", code: ANALYSIS } }],
@@ -105,6 +135,18 @@ const PLANS = {
   search: [{ name: "web_search", args: { query: "latest ocean exploration news" } }],
   draw: [{ name: "generate_image", args: { prompt: "A yellow sun over a blue sea", aspect: "square" } }],
   app: [{ name: "create_artifact", args: { title: "Click counter", kind: "html", content: PAGE } }],
+  diagram: [
+    {
+      name: "create_artifact",
+      args: {
+        title: "How an order moves",
+        kind: "mermaid",
+        content: "flowchart LR\n  A[Order] --> B{In stock?}\n  B -->|Yes| C[Ship]\n  B -->|No| D[Reorder]",
+      },
+    },
+  ],
+  component: [{ name: "create_artifact", args: { title: "Tip helper", kind: "react", content: COMPONENT } }],
+  handbook: [{ name: "create_artifact", args: { title: "Garden handbook", kind: "markdown", content: HANDBOOK } }],
   speak: [{ name: "generate_speech", args: { text: "Once upon a time." } }],
   blogpost: [
     {
@@ -114,6 +156,17 @@ const PLANS = {
   ],
   publish: [{ name: "blogs__publish_post", args: { blog_id: "b1" } }],
   remember: [{ name: "remember", args: { fact: "Prefers metric units" } }],
+  minutes: [{ name: "load_skill", args: { name: "meeting-notes" } }],
+  newskill: [
+    {
+      name: "create_skill",
+      args: {
+        name: "friday-update",
+        description: "Writes my Friday update. Use when I ask for the weekly update.",
+        instructions: "1. Start with what changed.\n2. List what is blocked.\n3. Stay under 150 words.",
+      },
+    },
+  ],
   schedule: [
     {
       name: "create_task",
@@ -134,10 +187,15 @@ const ANSWERS = {
     "Two findings stand out.\n\n| Topic | Source |\n|---|---|\n| New reef mapped | [Example](https://example.com/reef) |\n| Deep sea sensors | [Example](https://example.org/sensors) |\n\nBoth were published this month.",
   draw: "Here is the picture, with a warm sun over calm water.",
   app: "The counter is ready. Press the button to try it.",
+  diagram: "The diagram shows both ways an order can go.",
+  component: "The tip helper is ready.",
+  handbook: "The handbook is ready. It has a section on tools.",
   speak: "Here is the recording.",
   blogpost: "The draft is on LixBlogs. Only you can see it.",
   publish: "The post step is finished.",
   remember: "I will use metric units from now on.",
+  minutes: "Here are the minutes, with two actions that still need an owner.",
+  newskill: "The skill step is finished.",
   schedule: "Your task is on the Tasks page.",
 };
 const PLAIN =
@@ -198,7 +256,7 @@ function mockCloudinary() {
       return Response.json({});
     }
     if (path === "/userinfo") return Response.json({});
-    let match = /^\/v1_1\/([^/]+)\/(image|video)\/(upload|destroy)$/.exec(path);
+    let match = /^\/v1_1\/([^/]+)\/(image|video|raw)\/(upload|destroy)$/.exec(path);
     if (match) {
       const [, cloud, type, action] = match;
       const data = await form();
@@ -219,7 +277,7 @@ function mockCloudinary() {
       state.files.set(key, { bytes, format });
       return Response.json({ public_id: id, version: 1700000000, format, bytes: bytes.length });
     }
-    match = /^\/v1_1\/([^/]+)\/resources\/(image|video)(\/authenticated)?$/.exec(path);
+    match = /^\/v1_1\/([^/]+)\/resources\/(image|video|raw)(\/authenticated)?$/.exec(path);
     if (match) {
       if (request.method === "GET")
         return bearer ? Response.json({ resources: [] }) : new Response("", { status: 401 });
@@ -227,10 +285,15 @@ function mockCloudinary() {
       for (const key of state.files.keys()) if (key.startsWith(prefix)) state.files.delete(key);
       return Response.json({ deleted: {} });
     }
-    match = /^\/([^/]+)\/(image|video)\/(upload|authenticated)\/(?:s--(.+?)--\/)?v\d+\/(.+)\.(\w+)$/.exec(path);
+    match = /^\/([^/]+)\/(image|video|raw)\/(upload|authenticated)\/(?:s--(.+?)--\/)?v\d+\/(.+?)(?:\.(\w+))?$/.exec(
+      path,
+    );
     if (match) {
       const [, cloud, type, delivery, signature, id, format] = match;
-      if (delivery === "authenticated" && sign("sha1", `${id}.${format}`, "base64url").slice(0, 8) !== signature) {
+      if (
+        delivery === "authenticated" &&
+        sign("sha1", format ? `${id}.${format}` : id, "base64url").slice(0, 8) !== signature
+      ) {
         return new Response("", { status: 401 });
       }
       const file = state.files.get(`/${cloud}/${type}/${delivery}/${id}`);
@@ -314,13 +377,34 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
       return response.end(wav());
     }
     if (path === "/v1/audio/transcriptions") return json({ text: "Hello from the microphone" });
+    if (path === "/page") {
+      response.writeHead(200, { "Content-Type": "text/html" });
+      return response.end(webPage(new URL(request.url, "http://mock").searchParams.get("url")));
+    }
+    if (path === "/v1/embeddings") {
+      const made = embeddings(body);
+      return made ? json(made) : json({ error: "too many inputs" }, 400);
+    }
     if (path !== "/v1/chat/completions") return json({ error: "not found" }, 404);
 
     const lastUser = body.messages.findLastIndex((m) => m.role === "user");
     const asked = textOf(body.messages[lastUser]?.content).toLowerCase();
     const usage = { prompt_tokens: 900, completion_tokens: 120 };
+    const picture = readPicture(body.messages);
+    if (picture) return json({ choices: [{ message: { content: picture } }], usage });
     if (!body.stream) {
       const search = /sonar|search/.test(body.model);
+      const researched = researchReply(body.messages);
+      const wide = search && textOf(body.messages[0]?.content).includes("original and official sources");
+      if (researched || wide) {
+        // A question with "slowly" leaves a browser test time to reload.
+        await wait(research.hold || (/slowly/.test(asked) ? 1500 : delay * 20));
+        return json({
+          choices: [{ message: { content: researched ?? "Two pages help." } }],
+          ...(wide ? { citations: researchSearch() } : {}),
+          usage: research.costly ? mostUsage(body) : usage,
+        });
+      }
       return json({
         choices: [
           { message: { content: search ? "A reef was mapped and sensors were deployed." : "Sample chat title" } },
@@ -335,9 +419,13 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     const send = (delta, extra = {}) =>
       response.write(`data: ${JSON.stringify({ choices: [{ delta }], ...extra })}\n\n`);
-    const key = Object.keys(PLANS).find((word) => new RegExp(`\\b${word}\\b`).test(asked));
+    const file = body.tools && askFile(body.messages, lastUser);
+    const key = file ? undefined : Object.keys(PLANS).find((word) => new RegExp(`\\b${word}\\b`).test(asked));
     const ranTools = body.messages.slice(lastUser + 1).some((m) => m.role === "tool");
-    if (key && !ranTools && body.tools) {
+    if (file?.call) {
+      const call = { name: file.call.name, arguments: JSON.stringify(file.call.args) };
+      send({ tool_calls: [{ index: 0, id: `call_${requests.length}`, function: call }] });
+    } else if (key && !ranTools && body.tools) {
       send({ reasoning_content: "The request needs a tool." });
       PLANS[key].forEach((call, index) => {
         const args = JSON.stringify(call.args);
@@ -354,7 +442,7 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
         send({ tool_calls: [{ index, function: { arguments: args.slice(half) } }] });
       });
     } else {
-      const answer = key ? ANSWERS[key] : asked.includes("slow") ? `${PLAIN} `.repeat(20) : PLAIN;
+      const answer = file ? file.text : key ? ANSWERS[key] : asked.includes("slow") ? `${PLAIN} `.repeat(20) : PLAIN;
       for (const word of answer.match(/\S*\s*/g).filter(Boolean)) {
         if (response.destroyed) return;
         send({ content: word });
