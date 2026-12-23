@@ -136,7 +136,7 @@ const ordinal = (n: number) =>
   `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /** "Every weekday at 08:00" */
-export function describe(schedule: Schedule): string {
+export function whenText(schedule: Schedule): string {
   const at = `at ${schedule.time}`;
   switch (schedule.repeat) {
     case "once": {
