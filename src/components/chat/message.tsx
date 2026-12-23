@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { type ArtifactRef, type AssetRef, type Part, partsToText, type Question } from "@/lib/agent/events";
 import type { MessageView } from "@/lib/chat/db";
 import { api, message as errorText } from "@/lib/client";
+import { CRUMB_TOOLS } from "../code/labels";
 import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
@@ -36,6 +37,8 @@ const TOOL_LABELS: Record<string, string> = {
   update_artifact: "Updated the artifact",
   read_artifact: "Opened the artifact",
   remember: "Saved a memory",
+  run_python: "Ran Python",
+  ...CRUMB_TOOLS,
 };
 
 const host = (url: string) => {
@@ -106,6 +109,13 @@ function Approval({ ask }: { ask: Question }) {
   );
 }
 
+const Printed = ({ label, text }: { label: string; text: string }) => (
+  // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard must reach it
+  <section className="step-code" data-kind={label.toLowerCase()} aria-label={label} tabIndex={0}>
+    {text}
+  </section>
+);
+
 function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
   const tools = steps.filter((s) => s.type === "tool");
   const running = tools.find((s) => s.state === "running" || s.state === "asking");
@@ -152,6 +162,8 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
                 <div>
                   {label(step)}
                   {step.detail && <p>{step.detail}</p>}
+                  {step.code && <Printed label="Code" text={step.code} />}
+                  {step.output && <Printed label="Output" text={step.output} />}
                   {step.state === "failed" && step.note && <p className="error">{step.note}</p>}
                   {step.sources?.length ? (
                     <div className="sources">

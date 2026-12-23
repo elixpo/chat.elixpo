@@ -3849,3 +3849,20 @@ kbd {
     animation-duration: 1.6s !important;
   }
 }
+
+/* Code and output in the steps of a reply */
+.step-code {
+  max-height: 260px;
+  margin: 0.45rem 0 0;
+  padding: 0.7rem 0.8rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper-deep);
+  font: 0.76rem / 1.55 var(--mono);
+  tab-size: 4;
+  white-space: pre;
+}
+.step-code[data-kind="output"] {
+  background: none;
+}
