@@ -42,6 +42,8 @@ export interface Account {
   plan: PlanId;
   packs: PackId[];
   video: boolean;
+  /** Whether code sessions can be used here. */
+  code: boolean;
 }
 
 const AccountContext = createContext<Account | null>(null);
