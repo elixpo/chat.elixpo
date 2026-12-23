@@ -1,4 +1,5 @@
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
+import { askPerson } from "@/lib/connectors/approvals";
 import type { CatalogModel } from "@/lib/models/catalog";
 import type { Effort, Pack } from "@/lib/models/packs";
 import { HttpError } from "@/lib/server/http";
@@ -169,6 +170,15 @@ async function runTool(
     return `Error: ${problem}`;
   }
   try {
+    const ask = await tool.asks?.(args, context);
+    if (ask) {
+      const answer = await askPerson(name, call.id, ask, context, emit);
+      if (answer !== "yes") {
+        const note = answer === "no" ? "You said no" : "No answer in time";
+        emit({ type: "tool_finished", id: call.id, name, success: false, detail: note });
+        return "The user did not allow this, so nothing was changed. Do not try it again unless they ask.";
+      }
+    }
     const result = await tool.run(args, context);
     if (result.sources?.length) emit({ type: "sources", id: call.id, sources: result.sources });
     emit({ type: "tool_finished", id: call.id, name, success: true, detail: result.note });

@@ -28,11 +28,22 @@ export interface ArtifactRef {
   version: number;
 }
 
+export interface Question {
+  id: string;
+  title: string;
+  text: string;
+  action: string;
+  always: boolean;
+}
+
 export type AgentEvent =
   | { type: "started"; conversation_id: string; run_id: string; model: string; pack: string }
   | { type: "text"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "tool_started"; id: string; name: string; detail: string }
+  /** The turn waits for the person to allow a tool. */
+  | { type: "tool_asking"; id: string; ask: Question }
+  | { type: "tool_allowed"; id: string }
   | { type: "tool_finished"; id: string; name: string; success: boolean; detail?: string }
   | { type: "sources"; id: string; sources: Source[] }
   | { type: "asset"; asset: AssetRef }
@@ -52,7 +63,8 @@ export type Part =
       id: string;
       name: string;
       detail: string;
-      state: "running" | "done" | "failed";
+      state: "running" | "asking" | "done" | "failed";
+      ask?: Question;
       note?: string;
       sources?: Source[];
     }
@@ -70,10 +82,18 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
         : [...parts, { type: event.type, text: event.text }];
     case "tool_started":
       return [...parts, { type: "tool", id: event.id, name: event.name, detail: event.detail, state: "running" }];
+    case "tool_asking":
+      return parts.map((part) =>
+        part.type === "tool" && part.id === event.id ? { ...part, state: "asking", ask: event.ask } : part,
+      );
+    case "tool_allowed":
+      return parts.map((part) =>
+        part.type === "tool" && part.id === event.id ? { ...part, state: "running", ask: undefined } : part,
+      );
     case "tool_finished":
       return parts.map((part) =>
         part.type === "tool" && part.id === event.id
-          ? { ...part, state: event.success ? "done" : "failed", note: event.detail }
+          ? { ...part, state: event.success ? "done" : "failed", note: event.detail, ask: undefined }
           : part,
       );
     case "sources":

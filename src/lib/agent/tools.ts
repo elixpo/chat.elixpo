@@ -3,6 +3,7 @@ import type { Plan } from "@/lib/billing/plans";
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
 import { modelsForTask } from "@/lib/models/registry";
 import { getDb } from "@/lib/server/env";
+import { HttpError } from "@/lib/server/http";
 import { assetRef } from "@/lib/server/storage";
 import { ARTIFACT_KINDS, createArtifact, getArtifact, updateArtifact } from "./artifacts";
 import type { AgentEvent, ArtifactRef, Source } from "./events";
@@ -33,6 +34,8 @@ export interface ToolContext extends MediaContext {
    */
   knownUrls: Set<string>;
   addCredits: (credits: number) => void;
+  /** Tools of the apps the person has connected. */
+  connected?: Tool[];
 }
 
 type Args = Record<string, unknown>;
@@ -44,6 +47,15 @@ export interface ToolResult {
   events?: AgentEvent[];
 }
 
+/** What the person is asked before a tool changes something outside this app. */
+export interface Ask {
+  title: string;
+  text: string;
+  action: string;
+  /** Whether "always for this chat" is offered. */
+  always: boolean;
+}
+
 export interface Tool {
   name: string;
   description: string;
@@ -51,14 +63,20 @@ export interface Tool {
   /** Independent tools in one step run together; the rest run in order. */
   parallel: boolean;
   detail: (args: Args) => string;
+  /** Returns the question to ask before running, or null when none is needed. */
+  asks?: (args: Args, ctx: ToolContext) => Promise<Ask | null>;
   available?: (ctx: ToolContext) => boolean;
   run: (args: Args, ctx: ToolContext) => Promise<ToolResult>;
 }
 
 /** Bad arguments. The message goes back to the model so it can correct the call. */
-export class ToolInputError extends Error {}
+export class ToolInputError extends HttpError {
+  constructor(message: string) {
+    super(400, message, "bad_input");
+  }
+}
 
-function str(args: Args, key: string, max: number, required = true): string {
+export function str(args: Args, key: string, max: number, required = true): string {
   const value = typeof args[key] === "string" ? (args[key] as string).trim() : "";
   if (required && !value) throw new ToolInputError(`${key} is required.`);
   if (value.length > max) throw new ToolInputError(`${key} is longer than ${max} characters.`);
@@ -70,7 +88,7 @@ const num = (args: Args, key: string, fallback: number) =>
 
 const aspect = (args: Args): Aspect => (isAspect(args.aspect) ? args.aspect : "square");
 
-const object = (properties: Record<string, unknown>, required: string[]) => ({
+export const object = (properties: Record<string, unknown>, required: string[]) => ({
   type: "object",
   properties,
   required,
@@ -344,7 +362,10 @@ export const TOOLS: Tool[] = [
   },
 ];
 
-export const toolsFor = (ctx: ToolContext): Tool[] => TOOLS.filter((tool) => tool.available?.(ctx) ?? true);
+export const toolsFor = (ctx: ToolContext): Tool[] => [
+  ...TOOLS.filter((tool) => tool.available?.(ctx) ?? true),
+  ...(ctx.connected ?? []),
+];
 
 export const toolSchemas = (tools: Tool[]): ToolSchema[] =>
   tools.map(({ name, description, parameters }) => ({
