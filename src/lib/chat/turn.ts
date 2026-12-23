@@ -39,12 +39,12 @@ export interface TurnRequest {
   regenerate?: boolean;
 }
 
-const shorten = (value: string) => {
+export const shorten = (value: string) => {
   const line = value.replace(/\s+/g, " ").trim();
   return line.length > 60 ? `${line.slice(0, 57)}...` : line || "New chat";
 };
 
-async function writeTitle(userId: string, question: string, signal: AbortSignal): Promise<string> {
+export async function writeTitle(userId: string, question: string, signal: AbortSignal): Promise<string> {
   try {
     const { model, value } = await withFallback(await modelsForPack("quick"), (m) =>
       complete(
@@ -237,7 +237,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
   });
 }
 
-async function gather(user: SessionUser, conversation: Conversation, focus?: Focus) {
+export async function gather(user: SessionUser, conversation: Conversation, focus?: Focus) {
   const db = await getDb();
   const profile = await db
     .prepare("SELECT custom_instructions, memory_enabled, preferences FROM users WHERE id = ?")
