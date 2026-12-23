@@ -23,7 +23,7 @@ export interface AssetRef {
 export interface ArtifactRef {
   id: string;
   title: string;
-  kind: "html" | "markdown" | "code" | "svg";
+  kind: "html" | "markdown" | "code" | "svg" | "mermaid" | "react";
   language?: string | null;
   version: number;
 }

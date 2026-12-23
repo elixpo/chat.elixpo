@@ -270,8 +270,10 @@ export const TOOLS: Tool[] = [
   {
     name: "create_artifact",
     description:
-      "Put a substantial document, program, web page or SVG beside the chat, where the user can view, edit and download it. " +
-      "Use it for anything over about 15 lines that stands alone. html must be one self-contained file with inline CSS and JavaScript and no network requests.",
+      "Put a substantial document, program, web page, diagram or SVG beside the chat, where the user can view, edit and download it. " +
+      "Use it for anything over about 15 lines that stands alone. html must be one self-contained file with inline CSS and JavaScript and no network requests. " +
+      "mermaid is the source of one Mermaid diagram without a code fence. " +
+      "react is one JSX or TSX file with a default export; only react can be imported, so style it with a style element or inline styles, not Tailwind.",
     parameters: object(
       {
         title: { type: "string" },

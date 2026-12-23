@@ -1,6 +1,7 @@
 // The Worker entry: serves the OpenNext app and runs its scheduled work.
 // @ts-expect-error Written by the OpenNext build.
 import app from "../.open-next/worker.js";
+import { handlePages, isPagesHost } from "../src/lib/publish/pages";
 import { handleVoice, isVoiceCall } from "./voice";
 
 // @ts-expect-error Durable Object classes OpenNext's cache needs exported.
@@ -8,6 +9,8 @@ export * from "../.open-next/worker.js";
 
 export default {
   fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+    // First, so that nothing of the app can be reached on that host.
+    if (isPagesHost(request, env)) return handlePages(request, env);
     if (isVoiceCall(request)) return handleVoice(request, env, ctx, (inner) => app.fetch(inner, env, ctx));
     return app.fetch(request, env, ctx);
   },
