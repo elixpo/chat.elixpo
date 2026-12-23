@@ -1,14 +1,47 @@
 "use client";
 
-import { ArrowUp, FileText, LoaderCircle, Mic, Paperclip, Square, X } from "lucide-react";
-import Link from "next/link";
+import {
+  AppWindow,
+  ArrowUp,
+  FileText,
+  Globe,
+  ImageIcon,
+  Images,
+  LoaderCircle,
+  Mic,
+  NotebookPen,
+  Paperclip,
+  Plus,
+  Square,
+  Video,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
+import { Menu, MenuItem, MenuLabel, MenuLine } from "@/components/ui/menu";
 import type { AssetRef } from "@/lib/agent/events";
 import { api, message } from "@/lib/client";
-import { isPackId, PACKS, type PackId } from "@/lib/models/packs";
+import { FOCUSES, type Focus } from "@/lib/models/packs";
 import { assetUrl } from "./asset";
+import { LibraryPicker } from "./library-picker";
+import { type ModelChoice, ModelPicker } from "./model-picker";
+
+const FOCUS_MENU: Record<Focus, { icon: typeof Globe; note: string }> = {
+  research: { icon: Globe, note: "Several searches, with sources" },
+  image: { icon: ImageIcon, note: "Draw or edit a picture" },
+  video: { icon: Video, note: "A clip of up to 10 seconds" },
+  document: { icon: NotebookPen, note: "Opens beside the chat" },
+  app: { icon: AppWindow, note: "A small page you can use here" },
+};
+
+const MAX_FILES = 10;
+/** A paste longer than this becomes an attachment, so the message stays readable. */
+const LONG_PASTE = { characters: 4000, lines: 60 };
+const isLong = (text: string) => text.length > LONG_PASTE.characters || text.split("\n").length > LONG_PASTE.lines;
+
+/** Leaves a file for the next message box that opens. Library uses it for "Use in chat". */
+export const carryToChat = (asset: AssetRef) => sessionStorage.setItem("attach", JSON.stringify(asset));
 
 export async function uploadFile(file: File, projectId?: string): Promise<AssetRef> {
   const form = new FormData();
@@ -20,21 +53,25 @@ export async function uploadFile(file: File, projectId?: string): Promise<AssetR
 export function Composer({
   running,
   initialText = "",
-  pack,
-  onPack,
+  choice,
+  onChoice,
   onSend,
   onStop,
 }: {
   running: boolean;
   initialText?: string;
-  pack: PackId;
-  onPack: (pack: PackId) => void;
-  onSend: (text: string, attachments: AssetRef[]) => void;
+  choice: ModelChoice;
+  onChoice: (change: Partial<ModelChoice>) => void;
+  onSend: (text: string, attachments: AssetRef[], focus?: Focus) => void;
   onStop: () => void;
 }) {
   const account = useAccount();
   const [text, setText] = useState(initialText);
   const [files, setFiles] = useState<AssetRef[]>([]);
+  /** The text of pasted attachments, so they can be put back in the box. */
+  const [pasted, setPasted] = useState<Record<string, string>>({});
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [library, setLibrary] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [drag, setDrag] = useState(false);
   const [recording, setRecording] = useState<"off" | "on" | "busy">("off");
@@ -50,6 +87,13 @@ export function Composer({
     element.style.height = `${element.scrollHeight}px`;
   }, [text]);
 
+  useEffect(() => {
+    const carried = sessionStorage.getItem("attach");
+    if (!carried) return;
+    sessionStorage.removeItem("attach");
+    setFiles([JSON.parse(carried)]);
+  }, []);
+
   // Releases the microphone if the page goes away mid-recording.
   useEffect(
     () => () => {
@@ -59,8 +103,9 @@ export function Composer({
   );
 
   const attach = async (list: Iterable<File>) => {
-    const chosen = [...list].slice(0, 10 - files.length);
+    const chosen = [...list].slice(0, MAX_FILES - files.length);
     setUploading((n) => n + chosen.length);
+    if (chosen.length < [...list].length) toast.error(`A message can have ${MAX_FILES} attachments.`);
     await Promise.all(
       chosen.map(async (file) => {
         try {
@@ -74,6 +119,21 @@ export function Composer({
       }),
     );
   };
+
+  const attachPaste = async (body: string) => {
+    setUploading((n) => n + 1);
+    try {
+      const asset = await uploadFile(new File([body], "Pasted text.txt", { type: "text/plain" }));
+      setPasted((all) => ({ ...all, [asset.id]: body }));
+      setFiles((current) => [...current, asset]);
+    } catch {
+      // Nothing is lost: the text goes in the box as an ordinary paste would.
+      setText((current) => current + body);
+    } finally {
+      setUploading((n) => n - 1);
+    }
+  };
+  const remove = (id: string) => setFiles((all) => all.filter((f) => f.id !== id));
 
   const dictate = async () => {
     if (recording === "on") {
@@ -116,11 +176,12 @@ export function Composer({
   const ready = (text.trim() || files.length) && !uploading && !running;
   const submit = () => {
     if (!ready) return;
-    onSend(text.trim(), files);
+    onSend(text.trim(), files, focus ?? undefined);
+    setFocus(null);
     setText("");
     setFiles([]);
   };
-  const locked = account && !account.packs.includes(pack);
+  const FocusIcon = focus && FOCUS_MENU[focus].icon;
 
   return (
     <div className="composer-wrap">
@@ -146,13 +207,23 @@ export function Composer({
           <div className="composer-files">
             {files.map((file) => (
               <span className="attachment" key={file.id}>
-                {file.kind === "image" ? <img src={assetUrl(file.id)} alt="" /> : <FileText size={16} />}
-                <span>{file.name}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${file.name}`}
-                  onClick={() => setFiles((all) => all.filter((f) => f.id !== file.id))}
-                >
+                {file.kind === "image" ? <img src={assetUrl(file.id)} alt="" /> : <FileText size={18} />}
+                <span>
+                  {file.name}
+                  {pasted[file.id] && (
+                    <button
+                      type="button"
+                      className="attachment-note"
+                      onClick={() => {
+                        setText((current) => (current ? `${current}\n${pasted[file.id]}` : pasted[file.id]));
+                        remove(file.id);
+                      }}
+                    >
+                      {pasted[file.id].split("\n").length.toLocaleString()} lines. Put back in the message
+                    </button>
+                  )}
+                </span>
+                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => remove(file.id)}>
                   <X size={14} />
                 </button>
               </span>
@@ -176,6 +247,12 @@ export function Composer({
             if (event.clipboardData.files.length) {
               event.preventDefault();
               attach(event.clipboardData.files);
+              return;
+            }
+            const body = event.clipboardData.getData("text/plain");
+            if (isLong(body) && files.length < MAX_FILES) {
+              event.preventDefault();
+              attachPaste(body);
             }
           }}
           onKeyDown={(event) => {
@@ -187,15 +264,42 @@ export function Composer({
         />
         <div className="composer-bar">
           <div>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Attach files"
-              title="Attach files"
-              onClick={() => picker.current?.click()}
-            >
-              <Paperclip size={18} />
-            </button>
+            <Menu className="icon-btn" label="Add" trigger={<Plus size={20} />}>
+              <MenuItem
+                icon={<Paperclip size={17} />}
+                note="Pictures, recordings, text and code"
+                onSelect={() => picker.current?.click()}
+              >
+                Files from this device
+              </MenuItem>
+              <MenuItem
+                icon={<Images size={17} />}
+                note="Something you made or attached before"
+                onSelect={() => setLibrary(true)}
+              >
+                From your library
+              </MenuItem>
+              <MenuLine />
+              <MenuLabel>What to make</MenuLabel>
+              {(Object.keys(FOCUSES) as Focus[]).map((id) => {
+                const { icon: Icon, note } = FOCUS_MENU[id];
+                return (
+                  <MenuItem
+                    key={id}
+                    icon={<Icon size={17} />}
+                    note={note}
+                    checked={focus === id}
+                    locked={id === "video" && account && !account.video ? "Pro" : undefined}
+                    onSelect={() => {
+                      setFocus(focus === id ? null : id);
+                      area.current?.focus();
+                    }}
+                  >
+                    {FOCUSES[id].name}
+                  </MenuItem>
+                );
+              })}
+            </Menu>
             <input
               ref={picker}
               type="file"
@@ -206,25 +310,14 @@ export function Composer({
                 event.target.value = "";
               }}
             />
-            <select
-              aria-label="Model pack"
-              title={PACKS[pack].description}
-              value={pack}
-              onChange={(event) => isPackId(event.target.value) && onPack(event.target.value)}
-            >
-              {Object.values(PACKS).map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                  disabled={account ? !account.packs.includes(option.id) : false}
-                >
-                  {option.name}
-                  {account && !account.packs.includes(option.id) ? " (Pro)" : ""}
-                </option>
-              ))}
-            </select>
+            {FocusIcon && focus && (
+              <button type="button" className="focus-chip" title="Remove" onClick={() => setFocus(null)}>
+                <FocusIcon size={15} /> {FOCUSES[focus].name} <X size={13} />
+              </button>
+            )}
           </div>
           <div>
+            <ModelPicker choice={choice} onChange={onChoice} />
             <button
               type="button"
               className="icon-btn"
@@ -254,15 +347,15 @@ export function Composer({
           </div>
         </div>
       </form>
-      <p className="composer-note">
-        {locked ? (
-          <>
-            {PACKS[pack].name} needs a paid plan. <Link href="/pricing">See plans</Link>
-          </>
-        ) : (
-          "Replies can be wrong. Check anything important."
-        )}
-      </p>
+      <p className="composer-note">Replies can be wrong. Check anything important.</p>
+      {library && (
+        <LibraryPicker
+          chosen={files}
+          room={MAX_FILES - files.length}
+          onAdd={(assets) => setFiles((current) => [...current, ...assets])}
+          onClose={() => setLibrary(false)}
+        />
+      )}
     </div>
   );
 }

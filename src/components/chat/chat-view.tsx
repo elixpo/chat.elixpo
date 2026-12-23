@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
-import { type ArtifactRef, partsToText } from "@/lib/agent/events";
+import { EditableName } from "@/components/ui/editable-name";
+import { type ArtifactRef, type AssetRef, partsToText } from "@/lib/agent/events";
 import { useAgent } from "@/lib/chat/use-agent";
 import { api, message } from "@/lib/client";
-import { isPackId, type PackId } from "@/lib/models/packs";
-import { ArtifactPanel } from "./artifact-panel";
+import { ArtifactPanel, type LoadedArtifact } from "./artifact-panel";
+import { assetUrl } from "./asset";
 import { Composer } from "./composer";
 import { Message } from "./message";
+import { useModelChoice } from "./model-picker";
 
 const STARTERS = [
   { icon: FileSearch, text: "Compare three topics from this week's science news, with sources" },
@@ -32,8 +34,8 @@ export function ChatView({
   const account = useAccount();
   const agent = useAgent(id);
   const { messages, status, chat } = agent;
-  const [pack, setPack] = useState<PackId>("balanced");
-  const [panel, setPanel] = useState<ArtifactRef | null>(null);
+  const [choice, changeChoice] = useModelChoice();
+  const [panel, setPanel] = useState<ArtifactRef | LoadedArtifact | null>(null);
   const [starter, setStarter] = useState({ text: initialText, key: 0 });
   const share = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -41,18 +43,35 @@ export function ChatView({
   const scrollTop = useRef(0);
   const running = status === "running";
 
+  // A rename in the sidebar shows here too.
+  const setChat = agent.setChat;
   useEffect(() => {
-    const saved = localStorage.getItem("pack");
-    if (isPackId(saved)) setPack(saved);
-  }, []);
-  // A saved pack can outlive the plan that unlocked it.
-  useEffect(() => {
-    if (account && !account.packs.includes(pack)) setPack("balanced");
-  }, [account, pack]);
-
-  const choosePack = (next: PackId) => {
-    setPack(next);
-    localStorage.setItem("pack", next);
+    const renamed = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { id: string; title?: string } | undefined;
+      const title = detail?.title;
+      if (title) setChat((current) => (current?.id === detail.id ? { ...current, title } : current));
+    };
+    window.addEventListener("chats-changed", renamed);
+    return () => window.removeEventListener("chats-changed", renamed);
+  }, [setChat]);
+  const rename = async (title: string) => {
+    if (!chat) return;
+    try {
+      await api(`/api/chats/${chat.id}`, { method: "PATCH", body: { title } });
+      window.dispatchEvent(new CustomEvent("chats-changed", { detail: { id: chat.id, title } }));
+    } catch (error) {
+      toast.error(message(error));
+    }
+  };
+  const openFile = async (asset: AssetRef) => {
+    try {
+      const response = await fetch(assetUrl(asset.id));
+      if (!response.ok) throw new Error();
+      const content = await response.text();
+      setPanel({ id: asset.id, title: asset.name, kind: "code", version: 1, content });
+    } catch {
+      toast.error("That file could not be opened.");
+    }
   };
 
   // Follows new text, loading pictures and the panel opening, unless the reader has scrolled up.
@@ -82,9 +101,9 @@ export function ChatView({
       const original = messages.find((m) => m.id === messageId);
       const attachments = original?.parts.flatMap((part) => (part.type === "asset" ? [part.asset] : []));
       follow.current = true;
-      send({ text, attachments, pack, editMessageId: messageId });
+      send({ text, attachments, ...choice, editMessageId: messageId });
     },
-    [messages, pack, send],
+    [messages, choice, send],
   );
 
   // Sends what was typed on the home page. The mark lives in this tab's own storage, so a
@@ -93,22 +112,22 @@ export function ChatView({
     if (!account || !initialText || sessionStorage.getItem("send-now") !== initialText) return;
     sessionStorage.removeItem("send-now");
     setStarter((s) => ({ text: "", key: s.key + 1 }));
-    send({ text: initialText, pack: account.packs.includes(pack) ? pack : "balanced" });
-  }, [account, initialText, pack, send]);
+    send({ text: initialText, ...choice });
+  }, [account, initialText, choice, send]);
 
   const composer = (
     <Composer
       key={starter.key}
       running={running}
       initialText={starter.text}
-      pack={pack}
-      onPack={choosePack}
+      choice={choice}
+      onChoice={changeChoice}
       onStop={agent.stop}
-      onSend={(text, attachments) => {
+      onSend={(text, attachments, focus) => {
         follow.current = true;
         // The composer moves to the bottom of the page and must start empty there.
         if (starter.text) setStarter((s) => ({ text: "", key: s.key + 1 }));
-        send({ text, attachments, pack, projectId });
+        send({ text, attachments, ...choice, focus, projectId });
       }}
     />
   );
@@ -142,7 +161,7 @@ export function ChatView({
     <div className="chat" data-panel={Boolean(panel)}>
       <div className="chat-col">
         <header className="chat-head">
-          <h1>{title || "Chat"}</h1>
+          <h1>{chat ? <EditableName value={title} label="Rename chat" onSave={rename} /> : title || "Chat"}</h1>
           {chat && (
             <button type="button" className="btn btn-small" onClick={() => share.current?.showModal()}>
               <Share2 size={14} /> Share
@@ -170,8 +189,9 @@ export function ChatView({
                   live={running && isLast}
                   progress={isLast ? agent.progress : ""}
                   onOpenArtifact={setPanel}
+                  onOpenFile={openFile}
                   onEdit={running ? undefined : (text) => edit(item.id, text)}
-                  onRegenerate={!running && isLast ? () => send({ text: "", pack, regenerate: true }) : undefined}
+                  onRegenerate={!running && isLast ? () => send({ text: "", ...choice, regenerate: true }) : undefined}
                 />
               );
             })}
@@ -186,7 +206,7 @@ export function ChatView({
                   <button
                     type="button"
                     className="btn btn-small"
-                    onClick={() => send({ text: "", pack, regenerate: true })}
+                    onClick={() => send({ text: "", ...choice, regenerate: true })}
                   >
                     Try again
                   </button>
@@ -197,7 +217,14 @@ export function ChatView({
         </div>
         {agent.error?.code !== "load" && composer}
       </div>
-      {panel && <ArtifactPanel key={panel.id} artifact={panel} onClose={() => setPanel(null)} />}
+      {panel && (
+        <ArtifactPanel
+          key={panel.id}
+          artifact={panel}
+          loaded={"content" in panel ? panel : undefined}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {chat && (
         <dialog ref={share} aria-label="Share chat">
           <div className="dialog-body">

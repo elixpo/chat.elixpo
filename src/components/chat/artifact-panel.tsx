@@ -3,6 +3,7 @@
 import { Code, Download, Eye, Pencil, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Select } from "@/components/ui/menu";
 import type { ArtifactRef } from "@/lib/agent/events";
 import { api, message } from "@/lib/client";
 import { CopyButton, Markdown } from "./markdown";
@@ -88,19 +89,17 @@ export function ArtifactPanel({
         <div style={{ minWidth: 0 }}>
           <h2>{data?.title ?? artifact.title}</h2>
           {latest > 1 && !loaded ? (
-            <select
-              className="meta"
-              aria-label="Version"
-              value={version}
-              onChange={(e) => setVersion(Number(e.target.value))}
-              style={{ border: 0, background: "none" }}
-            >
-              {Array.from({ length: latest }, (_, i) => latest - i).map((n) => (
-                <option key={n} value={n}>
-                  Version {n}
-                </option>
-              ))}
-            </select>
+            <Select
+              label="Version"
+              className="select select-plain"
+              value={String(version)}
+              onChange={(next) => setVersion(Number(next))}
+              options={Array.from({ length: latest }, (_, i) => ({
+                value: String(latest - i),
+                label: `Version ${latest - i}`,
+                note: i ? undefined : "Latest",
+              }))}
+            />
           ) : null}
         </div>
         <div>

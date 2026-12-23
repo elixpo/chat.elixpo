@@ -7,6 +7,7 @@ import {
   FileCode2,
   FileText,
   LoaderCircle,
+  PanelRight,
   Pencil,
   RefreshCw,
   ThumbsDown,
@@ -19,6 +20,7 @@ import { toast } from "sonner";
 import { type ArtifactRef, type AssetRef, type Part, partsToText } from "@/lib/agent/events";
 import type { MessageView } from "@/lib/chat/db";
 import { api, message as errorText } from "@/lib/client";
+import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
 
@@ -155,6 +157,7 @@ export function Message({
   progress = "",
   readOnly = false,
   onOpenArtifact,
+  onOpenFile,
   onRegenerate,
   onEdit,
 }: {
@@ -162,7 +165,8 @@ export function Message({
   live?: boolean;
   progress?: string;
   readOnly?: boolean;
-  onOpenArtifact: (artifact: ArtifactRef) => void;
+  onOpenArtifact: (artifact: ArtifactRef | LoadedArtifact) => void;
+  onOpenFile?: (asset: AssetRef) => void;
 } & MessageActions) {
   const [draft, setDraft] = useState<string | null>(null);
   const [rating, setRating] = useState(message.rating ?? 0);
@@ -176,6 +180,16 @@ export function Message({
           part.type === "asset" ? (
             part.asset.kind === "image" ? (
               <img className="shot" key={part.asset.id} src={assetUrl(part.asset.id)} alt={part.asset.name} />
+            ) : part.asset.kind === "file" && onOpenFile ? (
+              <button
+                type="button"
+                className="attachment attachment-open"
+                key={part.asset.id}
+                onClick={() => onOpenFile(part.asset)}
+              >
+                <FileText size={18} />
+                <span>{part.asset.name}</span>
+              </button>
             ) : (
               <Player key={part.asset.id} asset={part.asset} />
             )
@@ -303,6 +317,19 @@ export function Message({
               onClick={readAloud}
             >
               {speech === "loading" ? <LoaderCircle className="spin" size={16} /> : <Volume2 size={16} />}
+            </button>
+          )}
+          {text.length > 1500 && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Open beside the chat"
+              title="Open beside the chat"
+              onClick={() =>
+                onOpenArtifact({ id: message.id, title: "Reply", kind: "markdown", version: 1, content: text })
+              }
+            >
+              <PanelRight size={16} />
             </button>
           )}
           {onRegenerate && (
