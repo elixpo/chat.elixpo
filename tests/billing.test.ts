@@ -1,10 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { POST as payWebhook } from "@/app/api/webhooks/pay/route";
-import { PLANS, POLLEN_PER_CREDIT } from "@/lib/billing/plans";
-import { getPlan, requireCredits } from "@/lib/billing/usage";
+import { CREDIT_PACKS, PLANS, POLLEN_PER_CREDIT } from "@/lib/billing/plans";
+import { getBalance, getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import { hmacSha256Hex } from "@/lib/server/crypto";
 import { rateLimit } from "@/lib/server/http";
 import catalogue from "../billing/catalog.json";
+import packs from "../billing/credits.json";
 import { addUser, world } from "./setup";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -72,6 +73,53 @@ test("a payment for someone who has not signed in yet is kept", async () => {
   world.env.ELIXPO_PAY_WEBHOOK_SECRET = "s";
   expect((await pay({ tier: "max", active: true, expires_at: null, version: 1 })).status).toBe(200);
   expect((await getPlan("u1")).id).toBe("max");
+});
+
+test("credit packs match their catalogue and cover their models", () => {
+  for (const pack of CREDIT_PACKS) {
+    const product = packs.products.find((p) => p.tier === pack.id);
+    expect(product?.prices.map((p) => p.unit_amount)).toEqual([pack.price.inr * 100, pack.price.usd * 100]);
+    for (const price of [pack.price.usd, pack.price.inr / 95]) {
+      expect((price * 0.97) / 1.18, pack.id).toBeGreaterThan(pack.credits * POLLEN_PER_CREDIT);
+    }
+  }
+});
+
+const buyCredits = async (data = {}, secret = true) => {
+  world.env.ELIXPO_PAY_CREDITS_WEBHOOK_SECRET = "s";
+  const payment = { uid: "u1", transaction_id: "t1", tier: "credits_1000", currency: "USD", amount: 300, ...data };
+  const request = await signed("x-elixpo-pay", { id: "e", type: "payment.captured", data: payment });
+  return payWebhook(new Request(`https://chat.test/hook${secret ? "?product=credits" : ""}`, request));
+};
+
+test("extra credits are added once and spent after the daily ones", async () => {
+  addUser();
+  const model = { id: "m", pricing: { completionTextTokens: POLLEN_PER_CREDIT } } as any;
+  const spend = (credits: number) =>
+    recordUsage({ userId: "u1", kind: "text", model, usage: { outputTokens: credits } });
+  const day = PLANS.free.dailyCredits;
+  await buyCredits();
+  expect(await (await buyCredits()).json()).toMatchObject({ duplicate: true });
+  expect(await getBalance("u1", PLANS.free)).toEqual({ used: 0, daily: day, extra: 1000 });
+  expect((await getPlan("u1")).id).toBe("free");
+
+  await spend(day - 5);
+  await spend(15);
+  expect(await getBalance("u1", PLANS.free)).toEqual({ used: day, daily: 0, extra: 990 });
+  await requireCredits("u1", PLANS.free, 990);
+  await Promise.all([spend(600), spend(600)]);
+  expect((await getBalance("u1", PLANS.free)).extra).toBe(0);
+  await expect(requireCredits("u1", PLANS.free, 1)).rejects.toMatchObject({ code: "out_of_credits" });
+
+  world.sql.exec("UPDATE usage_ledger SET day = '2020-01-01'");
+  expect(await getBalance("u1", PLANS.free)).toEqual({ used: 0, daily: day, extra: 0 });
+});
+
+test("a credit payment for an unknown pack or the wrong product adds nothing", async () => {
+  expect((await buyCredits({ tier: "credits_9" })).status).toBe(422);
+  world.env.ELIXPO_PAY_WEBHOOK_SECRET = "s";
+  expect(await (await buyCredits({}, false)).json()).toMatchObject({ ignored: "payment.captured" });
+  expect(world.sql.prepare("SELECT COUNT(*) AS n FROM credit_purchases").get()?.n).toBe(0);
 });
 
 test("an unsigned payment event is refused", async () => {
