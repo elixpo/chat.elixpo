@@ -2296,6 +2296,11 @@ kbd {
   font-size: 1.35rem;
   letter-spacing: -0.035em;
 }
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .search-field {
   width: min(100%, 320px);
   min-height: 44px;
@@ -2634,6 +2639,29 @@ kbd {
   font-size: 0.84rem;
   line-height: 1.5;
 }
+.project-recent {
+  width: 100%;
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+.project-recent li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.project-recent span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-recent svg {
+  flex: none;
+  color: var(--muted);
+}
 .project-card small {
   margin-top: auto;
   padding-top: 0.9rem;
@@ -2676,6 +2704,16 @@ kbd {
 }
 
 @media (max-width: 1050px) {
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.2rem;
+  }
+  .settings-nav {
+    position: static;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+  }
   .hero {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
@@ -2744,18 +2782,13 @@ kbd {
   .side-link kbd {
     display: none;
   }
-  .settings-body,
   .project-body,
   .plan-now {
     grid-template-columns: 1fr;
   }
   .settings-nav {
-    position: static;
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
     margin: 0 -1rem;
     padding: 0 1rem;
-    overflow-x: auto;
   }
   .personas,
   .field-pair {

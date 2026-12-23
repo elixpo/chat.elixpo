@@ -211,12 +211,16 @@ test("files are found by name or description, only among a person's own", async 
   await saveAsset({ userId: "u1", media: image(), origin: "generated", prompt: "A red Lighthouse" });
   await saveAsset({ userId: "u1", media: image(), origin: "generated", prompt: "a boat" });
   await saveAsset({ userId: "u2", media: image(), origin: "generated", prompt: "a lighthouse at sea" });
-  const response = await listAssets(
-    new Request("https://chat.test/api/assets?q=lighthouse", { headers: { cookie: "elixpo_session=token-u1" } }),
-    none,
-  );
-  const { assets } = (await response.json()) as { assets: { prompt: string }[] };
-  expect(assets.map((a) => a.prompt)).toEqual(["A red Lighthouse"]);
+  const find = async (query: string) => {
+    const response = await listAssets(
+      new Request(`https://chat.test/api/assets?${query}`, { headers: { cookie: "elixpo_session=token-u1" } }),
+      none,
+    );
+    return ((await response.json()) as { assets: { prompt: string }[] }).assets.map((a) => a.prompt);
+  };
+  expect(await find("q=lighthouse")).toEqual(["A red Lighthouse"]);
+  expect(await find("sort=name")).toEqual(["a boat", "A red Lighthouse"]);
+  expect(await find("sort=name&offset=1")).toEqual(["A red Lighthouse"]);
 });
 
 test("Studio makes images and video only", async () => {

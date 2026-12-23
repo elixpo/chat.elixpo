@@ -85,7 +85,9 @@ export function AssetViewer({
       onClick={(event) => event.target === dialog.current && dialog.current?.close()}
     >
       <div className="viewer-media">
-        {item.kind === "file" ? <AssetFigure asset={item} /> : <Player asset={item} />}
+        {item.kind === "file" && <AssetFigure asset={item} />}
+        {item.kind === "image" && <Thumb item={item} />}
+        {(item.kind === "video" || item.kind === "audio") && <Player asset={item} />}
       </div>
       <div className="viewer-side">
         <button

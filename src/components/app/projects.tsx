@@ -1,6 +1,17 @@
 "use client";
 
-import { BookOpen, Code2, FileText, FolderClosed, GraduationCap, Megaphone, Plus, Trash2, Upload } from "lucide-react";
+import {
+  BookOpen,
+  Code2,
+  FileText,
+  FolderClosed,
+  GraduationCap,
+  Megaphone,
+  MessageSquare,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +22,8 @@ import { EditableName } from "@/components/ui/editable-name";
 import type { AssetRef } from "@/lib/agent/events";
 import type { Conversation, Project } from "@/lib/chat/db";
 import { api, message } from "@/lib/client";
+
+type ProjectCard = Project & { chats: number; files: number; recent: string[] };
 
 const TEMPLATES = [
   {
@@ -45,11 +58,11 @@ const TEMPLATES = [
 
 export function Projects() {
   const router = useRouter();
-  const [projects, setProjects] = useState<(Project & { chats: number; files: number })[] | null>(null);
+  const [projects, setProjects] = useState<ProjectCard[] | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    api<{ projects: (Project & { chats: number; files: number })[] }>("/api/projects")
+    api<{ projects: ProjectCard[] }>("/api/projects")
       .then((data) => setProjects(data.projects))
       .catch((error) => toast.error(message(error)));
   }, []);
@@ -82,6 +95,15 @@ export function Projects() {
             </span>
             <h3>{project.name}</h3>
             <p className="clamp">{project.description || project.instructions || "No description yet"}</p>
+            {project.recent.length > 0 && (
+              <ul className="project-recent">
+                {project.recent.map((title, index) => (
+                  <li key={index}>
+                    <MessageSquare size={13} /> <span>{title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <small>
               {project.chats} {project.chats === 1 ? "chat" : "chats"}, {project.files}{" "}
               {project.files === 1 ? "file" : "files"}

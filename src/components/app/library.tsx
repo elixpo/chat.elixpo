@@ -21,22 +21,22 @@ const PAGE = 60;
 export function Library() {
   const [kind, setKind] = useState("");
   const [origin, setOrigin] = useState("");
+  const [sort, setSort] = useState("new");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<LibraryItem[] | null>(null);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<LibraryItem | null>(null);
 
   const load = useCallback(
-    async (before?: number) => {
-      const search = new URLSearchParams();
+    async (offset = 0) => {
+      const search = new URLSearchParams({ sort, offset: String(offset) });
       if (kind) search.set("kind", kind);
       if (origin) search.set("origin", origin);
       if (query.trim()) search.set("q", query.trim());
-      if (before) search.set("before", String(before));
       const { assets } = await api<{ assets: LibraryItem[] }>(`/api/assets?${search}`);
       return assets;
     },
-    [kind, origin, query],
+    [kind, origin, query, sort],
   );
 
   useEffect(() => {
@@ -82,17 +82,31 @@ export function Library() {
             </button>
           ))}
         </div>
-        <Select
-          label="Source"
-          align="end"
-          value={origin}
-          onChange={setOrigin}
-          options={[
-            { value: "", label: "Made and attached" },
-            { value: "generated", label: "Made here" },
-            { value: "upload", label: "Attached by me" },
-          ]}
-        />
+        <div className="toolbar-group">
+          <Select
+            label="Sort"
+            align="end"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "new", label: "Newest first" },
+              { value: "old", label: "Oldest first" },
+              { value: "name", label: "By name" },
+              { value: "size", label: "Largest first" },
+            ]}
+          />
+          <Select
+            label="Source"
+            align="end"
+            value={origin}
+            onChange={setOrigin}
+            options={[
+              { value: "", label: "Made and attached" },
+              { value: "generated", label: "Made here" },
+              { value: "upload", label: "Attached by me" },
+            ]}
+          />
+        </div>
       </div>
       {items?.length === 0 && (
         <div className="empty">
@@ -135,7 +149,7 @@ export function Library() {
             type="button"
             className="btn"
             onClick={() =>
-              load(items[items.length - 1].createdAt)
+              load(items.length)
                 .then((next) => {
                   setItems([...items, ...next]);
                   setMore(next.length === PAGE);
