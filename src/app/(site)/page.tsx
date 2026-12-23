@@ -53,7 +53,7 @@ const MORE = [
   ["Memory", "It keeps the facts you choose, and you can delete any of them."],
   ["Personalities", "Lumi is warm and cheeky. Straight, Teacher and Editor are not."],
   ["Long pastes", "A long paste becomes a file, so the message box stays readable."],
-  ["Dictation", "Speak a message, or have an answer read aloud."],
+  ["Voice calls", "Talk with Lumi and interrupt freely. Or just dictate a message."],
   ["Sharing", "Send a link to one chat, and turn it off when you like."],
   ["Your storage", "Connect your own Cloudinary account and keep your media there."],
   ["Open source", "Read the code, report a problem or send a change."],

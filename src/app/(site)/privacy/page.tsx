@@ -56,6 +56,10 @@ export default function Page() {
           </ul>
           <h2 id="recordings">Recordings</h2>
           <p>Dictation is sent for transcription and is not stored by this app. The text goes into the message box.</p>
+          <p>
+            During a voice call, your microphone is sent to the voice model until you end the call. The sound is not
+            stored by this app. What was said is saved as text in your chats.
+          </p>
           <h2 id="sharing">Sharing</h2>
           <p>
             Chats are private until you create a link. A shared chat shows its messages, generated media and artifacts

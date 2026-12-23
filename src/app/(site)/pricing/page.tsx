@@ -2,8 +2,9 @@ import { Check, Minus } from "lucide-react";
 import { JsonLd, Questions } from "@/components/site/parts";
 import { Plans } from "@/components/site/plans";
 import { creditsFor, PLANS, type Plan, type Usage } from "@/lib/billing/plans";
-import { type MediaTask, PACKS } from "@/lib/models/packs";
-import { modelsForPack, modelsForTask } from "@/lib/models/registry";
+import { findModel } from "@/lib/models/catalog";
+import { type MediaTask, PACKS, VOICE_MODEL } from "@/lib/models/packs";
+import { getModels, modelsForPack, modelsForTask } from "@/lib/models/registry";
 import { faqJsonLd, HELP, pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(
@@ -22,7 +23,7 @@ const ROWS: [label: string, value: (plan: Plan) => string | boolean][] = [
   ["Web search with sources", () => true],
   ["Images", (plan) => (plan.video ? "Stronger model" : "Fast model")],
   ["Video", (plan) => plan.video],
-  ["Dictation and reading aloud", () => true],
+  ["Voice calls, dictation and reading aloud", () => true],
   ["Projects, memory and artifacts", () => true],
   ["Your own Cloudinary storage", () => true],
 ];
@@ -43,6 +44,10 @@ async function typicalCosts() {
     task("image", { images: 1 }),
     task("image", { images: 1 }, true),
     task("video", { seconds: 5 }, true),
+    getModels().then((all) => {
+      const model = findModel(all, VOICE_MODEL);
+      return model && creditsFor(model, { inputTokens: 3000, audioInputTokens: 900, audioOutputTokens: 600 });
+    }),
   ]);
   return [
     "A short reply, Quick",
@@ -51,6 +56,7 @@ async function typicalCosts() {
     "An image on Free and Plus",
     "An image on Pro and Max",
     "A five-second video",
+    "A minute of a voice call",
   ].flatMap((label, index) => (costs[index] ? [{ label, credits: costs[index] }] : []));
 }
 

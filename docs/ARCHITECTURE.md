@@ -24,6 +24,15 @@ graph LR
 4. When a model is missing, busy or failing before it has sent text, the next one in the pack takes over.
 5. Closing the page or pressing Stop ends the turn. What was written so far is kept.
 
+## A voice call
+
+1. The browser opens a WebSocket to `/api/voice`. `worker/voice.ts` answers it before Next.js does, because a route handler cannot hold a socket.
+2. The Worker asks `POST /api/voice` to check the session, credits and rate limit and to write the instructions. Only the Worker knows the secret for that route.
+3. `src/lib/voice/relay.ts` joins the browser to the realtime model. The browser can send sound, interruptions and a hang-up, and nothing else.
+4. Each reply is charged and saved when it ends. A reply cut off by hanging up is charged by the sound already sent.
+
+`npm run dev` has no Worker. For calls, also run `npm run dev:voice` and open port 8787.
+
 ## Models
 
 - `src/lib/models/packs.ts` lists the models for each pack (Quick, Balanced, Deep, Code) and each media task. The first choice in a pack is the route Crumb uses.

@@ -1,6 +1,6 @@
 import { ModelTable } from "@/components/site/model-table";
 import { findModel } from "@/lib/models/catalog";
-import { CHAT_MODELS, MEDIA_ROUTES, PACKS, PAID_MEDIA_ROUTES } from "@/lib/models/packs";
+import { CHAT_MODELS, MEDIA_ROUTES, PACKS, PAID_MEDIA_ROUTES, VOICE_MODEL } from "@/lib/models/packs";
 import { getModels, recentChanges } from "@/lib/models/registry";
 import { pageMetadata } from "@/lib/site";
 
@@ -25,6 +25,7 @@ export default async function Page() {
     ["Speech", MEDIA_ROUTES.speech],
     ["Music", MEDIA_ROUTES.music],
     ["Dictation", MEDIA_ROUTES.transcription],
+    ["Voice calls", [VOICE_MODEL]],
   ] as const;
   return (
     <>

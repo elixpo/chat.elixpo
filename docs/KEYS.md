@@ -4,7 +4,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 
 | Name | Where it comes from | Needed for |
 |---|---|---|
-| `POLLINATIONS_API_KEY` | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys). Allow text, image, video, audio and search models | Everything |
+| `POLLINATIONS_API_KEY` | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys). Allow text, image, video, audio, realtime and search models | Everything |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary > Settings > API Keys | Files |
 | `CLOUDINARY_API_KEY` | Same page | Files |
 | `CLOUDINARY_API_SECRET` | Same page | Files |
@@ -19,7 +19,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `CLOUDINARY_OAUTH_CLIENT_ID` | Cloudinary > Settings > Developers > OAuth Apps | Personal Cloudinary |
 | `CLOUDINARY_OAUTH_CLIENT_SECRET` | Same app | Personal Cloudinary |
 | `CLOUDINARY_CONNECTION_ENCRYPTION_KEY` | `openssl rand -base64 32`. Do not reuse the one from blogs.elixpo | Personal Cloudinary |
-| `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list |
+| `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, voice calls, daily shows |
 
 ## Addresses to register
 

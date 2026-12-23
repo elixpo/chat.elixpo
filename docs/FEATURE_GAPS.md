@@ -18,7 +18,7 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Search, pin, archive, share | Yes | Yes | Yes |
 | Dictation and read aloud | Yes | Yes | Yes |
 | Own file storage | No | No | Yes, Cloudinary |
-| Realtime voice | Yes | Yes | Planned |
+| Realtime voice | Yes | Yes | Yes. No camera |
 | Running code | Yes | Yes | Planned |
 | Connectors and MCP | Yes | Yes | Planned |
 | Skills | Yes | Yes | Planned |

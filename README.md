@@ -52,7 +52,9 @@ history, and that repository stays archived.
 
 - **💬 Chat with tools.** The agent picks a tool, shows each step and lists its sources. Replies
   can be read aloud, and you can dictate a message or share a conversation.
-- **🎨 Make media.** Ask in a chat, or use the Studio for images, video, speech and music with
+- **🎙️ Talk to Lumi.** Call the assistant, interrupt it, and let it search while you speak. The
+  call is saved as a chat.
+- **🎨 Make media.** Ask in a chat, or use the Studio for images and video with
   recipes and styles.
 - **🧩 Build artifacts.** Documents, pages and small apps open next to the chat, where you can
   run, edit and download them.
@@ -103,6 +105,7 @@ copy `.env.example` to `.env.local` and fill it in.
 
 | Command | What it does |
 | --- | --- |
+| `npm run dev:voice` | Adds voice calls to `npm run dev`, on port 8787. Needs real keys and `CRON_SECRET` in `.env.local` |
 | `npm test` | Tests, with no network |
 | `npm run typecheck` | TypeScript |
 | `./biome.sh` | Formats and fixes. `./biome.sh ci` only checks |

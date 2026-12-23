@@ -102,16 +102,17 @@ const FEATURES = [
   },
   {
     icon: Mic,
-    name: "Speech",
-    text: "For when typing is slower.",
+    name: "Voice",
+    text: "Talk it through, or skip the typing.",
     points: [
+      "Call Lumi and interrupt whenever you like",
+      "It can search the web during a call",
+      "The call is saved as a chat",
       "Dictate a message in your own language",
       "Have any answer read aloud",
-      "Ask for a narrated text or a piece of music",
-      "A new podcast episode to listen to",
     ],
-    action: "Hear the podcast",
-    href: "/podcast",
+    action: "Start talking",
+    href: "/chat/new",
   },
   {
     icon: Share2,
