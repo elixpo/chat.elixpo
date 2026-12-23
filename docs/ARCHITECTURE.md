@@ -42,7 +42,7 @@ graph LR
 
 ## Credits
 
-One credit is 0.001 pollen of model cost, taken from the catalogue's own prices. Every call writes a row to `usage_ledger`. The daily allowance per plan is in `src/lib/billing/plans.ts`. Elixpo Pay owns the charged price: `billing/catalog.json` is what it is sent.
+One credit is 0.001 pollen of model cost, taken from the catalogue's own prices. Every call writes a row to `usage_ledger`. The daily allowance is used first, then extra credits from `credit_purchases`. The daily allowance per plan is in `src/lib/billing/plans.ts`. Elixpo Pay owns the charged price: `billing/catalog.json` is what it is sent.
 
 ## Crumb
 

@@ -14,6 +14,8 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `ELIXPO_ACCOUNTS_WEBHOOK_SECRET` | Accounts > Dashboard > Webhooks | Account deletion and updates |
 | `ELIXPO_PAY_API_KEY` | Elixpo Pay > the `chat` product (`lix_pay_...`) | Checkout |
 | `ELIXPO_PAY_WEBHOOK_SECRET` | Same product, webhook signing secret | Switching plans on and off |
+| `ELIXPO_PAY_CREDITS_API_KEY` | Elixpo Pay > the `chat_credits` product | Buying extra credits |
+| `ELIXPO_PAY_CREDITS_WEBHOOK_SECRET` | Same product, webhook signing secret | Adding bought credits |
 | `MAILS_SIGNING_SECRET` | Elixpo Mails > the product | Welcome email |
 | `MAILS_WELCOME_URL` | Trigger URL of the welcome template | Welcome email |
 | `CLOUDINARY_OAUTH_CLIENT_ID` | Cloudinary > Settings > Developers > OAuth Apps | Personal Cloudinary |
@@ -28,6 +30,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | Accounts OAuth app, redirect | `https://chat.elixpo.com/api/auth/callback` |
 | Accounts webhook: `user.updated`, `user.deleted`, `app.revoked` | `https://chat.elixpo.com/api/webhooks/accounts` |
 | Elixpo Pay webhook: `entitlement.updated` | `https://chat.elixpo.com/api/webhooks/pay` |
+| Elixpo Pay webhook on `chat_credits`: `payment.captured` | `https://chat.elixpo.com/api/webhooks/pay?product=credits` |
 | Cloudinary OAuth app, redirect | `https://chat.elixpo.com/api/integrations/cloudinary/callback` |
 
 ## Setting them
