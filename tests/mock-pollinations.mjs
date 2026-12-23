@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { askFile, embeddings, readPicture } from "./mock-documents.mjs";
+import { mostUsage, research, researchReply, researchSearch, webPage } from "./mock-research.mjs";
 
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -262,6 +263,10 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
       return response.end(wav());
     }
     if (path === "/v1/audio/transcriptions") return json({ text: "Hello from the microphone" });
+    if (path === "/page") {
+      response.writeHead(200, { "Content-Type": "text/html" });
+      return response.end(webPage(new URL(request.url, "http://mock").searchParams.get("url")));
+    }
     if (path === "/v1/embeddings") {
       const made = embeddings(body);
       return made ? json(made) : json({ error: "too many inputs" }, 400);
@@ -275,6 +280,16 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
     if (picture) return json({ choices: [{ message: { content: picture } }], usage });
     if (!body.stream) {
       const search = /sonar|search/.test(body.model);
+      const researched = researchReply(body.messages);
+      const wide = search && textOf(body.messages[0]?.content).includes("original and official sources");
+      if (researched || wide) {
+        await wait(research.hold || delay * 20);
+        return json({
+          choices: [{ message: { content: researched ?? "Two pages help." } }],
+          ...(wide ? { citations: researchSearch() } : {}),
+          usage: research.costly ? mostUsage(body) : usage,
+        });
+      }
       return json({
         choices: [
           { message: { content: search ? "A reef was mapped and sensors were deployed." : "Sample chat title" } },

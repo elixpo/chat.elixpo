@@ -27,6 +27,7 @@ export function useMock(url: string) {
   Object.assign(world.env, {
     POLLINATIONS_BASE_URL: url,
     CLOUDINARY_BASE_URL: url,
+    PAGES_BASE_URL: url,
     CLOUDINARY_CLOUD_NAME: "platform",
     CLOUDINARY_API_KEY: "key",
     CLOUDINARY_API_SECRET: "platform-secret",
