@@ -5001,6 +5001,19 @@ kbd {
     translate: 8px 14px;
   }
 }
+/* Published pages keep the scene in the margins, off the author's text. */
+.published .float-chart,
+.published .float-sound {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .published .scene {
+    display: none;
+  }
+}
+.has-scene:has(+ .site-footer) {
+  min-height: 62vh;
+}
 /* Short pages: the footer covers the scene. */
 .has-scene + footer {
   position: relative;
