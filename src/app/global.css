@@ -4886,3 +4886,221 @@ kbd {
   color: var(--muted);
   font-size: 0.82rem;
 }
+
+/* Drifting pieces of work and Lumi, behind and beside the content. */
+.has-scene {
+  position: relative;
+  isolation: isolate;
+}
+.scene {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 0;
+  pointer-events: none;
+}
+.scene > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+.float {
+  position: absolute;
+  opacity: 0.55;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+.float .sheet {
+  fill: var(--card);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.float .ink {
+  fill: var(--line);
+}
+.float .lines {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.float .blue {
+  fill: color-mix(in srgb, #3a65c7 45%, var(--card));
+}
+.float .lines.blue {
+  fill: none;
+  stroke: color-mix(in srgb, #3a65c7 45%, var(--card));
+}
+.float .sky {
+  fill: var(--blue-wash);
+}
+.float .orange {
+  fill: color-mix(in srgb, #ef7457 55%, var(--card));
+}
+.float .yellow {
+  fill: color-mix(in srgb, #f3b529 60%, var(--card));
+}
+.float .green {
+  fill: color-mix(in srgb, #2c9462 45%, var(--card));
+}
+.float .play {
+  fill: var(--card);
+}
+.float-doc {
+  width: 118px;
+  top: 58%;
+  left: -34px;
+  rotate: -10deg;
+}
+.float-code {
+  width: 170px;
+  top: 14%;
+  right: -46px;
+  rotate: 9deg;
+  animation-duration: 21s;
+}
+.float-picture {
+  width: 138px;
+  right: 5%;
+  bottom: -26px;
+  rotate: -8deg;
+  animation-duration: 19s;
+  animation-delay: -6s;
+}
+.float-chart {
+  width: 120px;
+  top: 13%;
+  left: 57%;
+  rotate: 7deg;
+  animation-duration: 23s;
+  animation-delay: -9s;
+}
+.float-sound {
+  width: 160px;
+  bottom: 7%;
+  left: 24%;
+  rotate: -5deg;
+  animation-duration: 18s;
+  animation-delay: -4s;
+}
+.float-chat {
+  width: 112px;
+  top: 52%;
+  right: 13%;
+  rotate: 6deg;
+  animation-duration: 20s;
+  animation-delay: -12s;
+}
+@keyframes drift {
+  from {
+    translate: 0 -10px;
+  }
+  to {
+    translate: 8px 14px;
+  }
+}
+.lumi {
+  user-select: none;
+}
+.page-head {
+  position: relative;
+}
+.page-head > .lumi {
+  position: absolute;
+  right: max(clamp(1.25rem, 4vw, 4rem), calc((100% - 1450px) / 2));
+  bottom: 1.4rem;
+  width: clamp(150px, 16vw, 230px);
+  height: clamp(150px, 16vw, 230px);
+  object-fit: contain;
+  object-position: right bottom;
+}
+.page-head:has(> .lumi) > :not(.lumi, .scene) {
+  max-width: min(1000px, 100% - clamp(170px, 19vw, 270px));
+}
+.page-head:has(> .lumi) {
+  min-height: clamp(220px, 23vw, 310px);
+}
+.page-head:has(> .lumi) > p:not(.eyebrow) {
+  max-width: min(680px, 100% - clamp(170px, 19vw, 270px));
+}
+.hero-objects > .lumi {
+  position: absolute;
+  top: 150px;
+  left: 31%;
+  z-index: 1;
+  width: 190px;
+  pointer-events: none;
+}
+.welcome > .lumi {
+  height: 118px;
+  width: auto;
+  margin: 0 0 1rem;
+}
+.lumi-says {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  width: min(100% - 3rem, 1180px);
+  margin: auto auto 0;
+  padding: 0 0 2.6rem;
+}
+.lumi-says .lumi {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+}
+.lumi-says p {
+  position: relative;
+  max-width: 400px;
+  margin: 0;
+  padding: 0.8rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem 1.1rem 1.1rem 0.3rem;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.main:has(> .lumi-says) {
+  display: flex;
+  flex-direction: column;
+}
+.main:has(> .lumi-says) > .app-page {
+  flex: none;
+  padding-bottom: 3.5rem;
+}
+.published footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  line-height: 1.5;
+}
+.published footer .lumi {
+  width: 74px;
+}
+@media (max-width: 760px) {
+  .float-chart,
+  .float-sound,
+  .float-chat {
+    display: none;
+  }
+  .page-head > .lumi {
+    position: static;
+    width: 104px;
+    height: 104px;
+    margin-bottom: 1rem;
+    object-position: left bottom;
+  }
+  .page-head:has(> .lumi) > :not(.lumi, .scene) {
+    max-width: none;
+  }
+  .welcome > .lumi {
+    height: 88px;
+  }
+  .lumi-says .lumi {
+    width: 84px;
+    height: 84px;
+  }
+}
