@@ -21,3 +21,5 @@ dist/
 tmp/
 .env
 tsconfig.tsbuildinfo
+tests/browser/.state
+tests/browser/.results

@@ -1,7 +1,9 @@
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
-initOpenNextCloudflareForDev();
+// Browser tests keep their database apart from the one used for development.
+const state = process.env.LOCAL_STATE;
+initOpenNextCloudflareForDev(state ? { persist: { path: `${state}/v3` } } : undefined);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
