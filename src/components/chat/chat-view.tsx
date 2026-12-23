@@ -1,17 +1,47 @@
 "use client";
 
-import { AppWindow, FileSearch, ImagePlus, Link2, Mic, Share2, X } from "lucide-react";
+import { AppWindow, FileSearch, GitBranch, ImagePlus, Link2, MessageCircleDashed, Mic, Share2, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
-import { type ArtifactRef, partsToText } from "@/lib/agent/events";
+import { EditableName } from "@/components/ui/editable-name";
+import { Lumi } from "@/components/ui/scene";
+import { type ArtifactRef, type AssetRef, partsToText } from "@/lib/agent/events";
+import type { Conversation } from "@/lib/chat/db";
 import { useAgent } from "@/lib/chat/use-agent";
 import { api, message } from "@/lib/client";
-import { isPackId, type PackId } from "@/lib/models/packs";
-import { ArtifactPanel } from "./artifact-panel";
+import { documentType } from "@/lib/documents/shared";
+import { ArtifactPanel, type LoadedArtifact } from "./artifact-panel";
+import { assetUrl } from "./asset";
+import { CitedFiles } from "./citations";
 import { Composer } from "./composer";
+import { DocumentPanel } from "./document-view";
 import { Message } from "./message";
+import { useModelChoice } from "./model-picker";
+import { VoiceCall } from "./voice-call";
+
+/** Deletes a temporary chat when the page is left, in any way. The daily cleanup catches the rest. */
+function useTemporary(on: boolean, chatId: React.RefObject<string | undefined>) {
+  useEffect(() => {
+    if (!on) return;
+    const end = () => {
+      const id = chatId.current;
+      chatId.current = undefined;
+      if (id) fetch(`/api/chats/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
+    };
+    // The browser may show this page again from memory, but its chat is gone.
+    const back = (event: PageTransitionEvent) => event.persisted && window.location.reload();
+    window.addEventListener("pagehide", end);
+    window.addEventListener("pageshow", back);
+    return () => {
+      window.removeEventListener("pagehide", end);
+      window.removeEventListener("pageshow", back);
+      end();
+    };
+  }, [on, chatId]);
+}
 
 const STARTERS = [
   { icon: FileSearch, text: "Compare three topics from this week's science news, with sources" },
@@ -24,16 +54,24 @@ export function ChatView({
   id,
   initialText = "",
   projectId,
+  temporary = false,
+  onTemporary,
 }: {
   id?: string;
   initialText?: string;
   projectId?: string;
+  /** The chat is deleted when this page is left. */
+  temporary?: boolean;
+  onTemporary?: (on: boolean) => void;
 }) {
   const account = useAccount();
-  const agent = useAgent(id);
+  const router = useRouter();
+  const agent = useAgent(id, temporary);
+  useTemporary(temporary, agent.chatId);
   const { messages, status, chat } = agent;
-  const [pack, setPack] = useState<PackId>("balanced");
-  const [panel, setPanel] = useState<ArtifactRef | null>(null);
+  const [choice, changeChoice] = useModelChoice();
+  const [panel, setPanel] = useState<ArtifactRef | LoadedArtifact | null>(null);
+  const [calling, setCalling] = useState(false);
   const [starter, setStarter] = useState({ text: initialText, key: 0 });
   const share = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -41,18 +79,63 @@ export function ChatView({
   const scrollTop = useRef(0);
   const running = status === "running";
 
+  // A rename in the sidebar shows here too.
+  const setChat = agent.setChat;
   useEffect(() => {
-    const saved = localStorage.getItem("pack");
-    if (isPackId(saved)) setPack(saved);
+    const renamed = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { id: string; title?: string } | undefined;
+      const title = detail?.title;
+      if (title) setChat((current) => (current?.id === detail.id ? { ...current, title } : current));
+    };
+    window.addEventListener("chats-changed", renamed);
+    return () => window.removeEventListener("chats-changed", renamed);
+  }, [setChat]);
+  const rename = async (title: string) => {
+    if (!chat) return;
+    try {
+      await api(`/api/chats/${chat.id}`, { method: "PATCH", body: { title } });
+      window.dispatchEvent(new CustomEvent("chats-changed", { detail: { id: chat.id, title } }));
+    } catch (error) {
+      toast.error(message(error));
+    }
+  };
+  const [opened, setOpened] = useState<{ asset: AssetRef; at?: string; key: number } | null>(null);
+  const openDocument = useCallback((asset: AssetRef, at?: string) => {
+    setPanel(null);
+    setOpened((current) => ({ asset, at, key: (current?.key ?? 0) + 1 }));
   }, []);
-  // A saved pack can outlive the plan that unlocked it.
+  const openArtifact = useCallback((artifact: ArtifactRef | LoadedArtifact) => {
+    setOpened(null);
+    setPanel(artifact);
+  }, []);
+  // Files of the project can be cited too.
+  const [projectFiles, setProjectFiles] = useState<AssetRef[]>([]);
+  const project = chat?.project_id ?? projectId;
   useEffect(() => {
-    if (account && !account.packs.includes(pack)) setPack("balanced");
-  }, [account, pack]);
-
-  const choosePack = (next: PackId) => {
-    setPack(next);
-    localStorage.setItem("pack", next);
+    if (!project) return;
+    api<{ files: AssetRef[] }>(`/api/projects/${project}`)
+      .then(({ files }) => setProjectFiles(files))
+      .catch(() => {});
+  }, [project]);
+  const attached = JSON.stringify(
+    messages.flatMap((m) =>
+      m.role === "user" ? m.parts.flatMap((p) => (p.type === "asset" && p.asset.kind === "file" ? [p.asset] : [])) : [],
+    ),
+  );
+  const cited = useMemo(
+    () => ({ files: [...(JSON.parse(attached) as AssetRef[]), ...projectFiles], open: openDocument }),
+    [attached, projectFiles, openDocument],
+  );
+  const openFile = async (asset: AssetRef) => {
+    if (documentType(asset.mime)) return openDocument(asset);
+    try {
+      const response = await fetch(assetUrl(asset.id));
+      if (!response.ok) throw new Error();
+      const content = await response.text();
+      openArtifact({ id: asset.id, title: asset.name, kind: "code", version: 1, content });
+    } catch {
+      toast.error("That file could not be opened.");
+    }
   };
 
   // Follows new text, loading pictures and the panel opening, unless the reader has scrolled up.
@@ -73,18 +156,37 @@ export function ChatView({
   useEffect(() => {
     if (!running) return;
     const made = lastParts?.findLast((part) => part.type === "artifact");
-    if (made?.type === "artifact") setPanel(made.artifact);
-  }, [running, lastParts]);
+    if (made?.type === "artifact") openArtifact(made.artifact);
+  }, [running, lastParts, openArtifact]);
 
-  const send = agent.send;
+  const { send, showVersion } = agent;
+  const branch = async (messageId: string) => {
+    if (!chat) return;
+    try {
+      const made = await api<{ chat: Conversation }>(`/api/chats/${chat.id}/branch`, {
+        body: { message_id: messageId },
+      });
+      window.dispatchEvent(new Event("chats-changed"));
+      router.push(`/chat/${made.chat.id}`);
+    } catch (error) {
+      toast.error(message(error));
+    }
+  };
+  const version = (messageId: string) => {
+    // The reader stays where they are, on the message whose version changed.
+    follow.current = false;
+    showVersion(messageId).catch((error) => toast.error(message(error)));
+  };
   const edit = useCallback(
     (messageId: string, text: string) => {
       const original = messages.find((m) => m.id === messageId);
       const attachments = original?.parts.flatMap((part) => (part.type === "asset" ? [part.asset] : []));
+      const used = original?.parts.find((part) => part.type === "skill");
       follow.current = true;
-      send({ text, attachments, pack, editMessageId: messageId });
+      const skill = used?.type === "skill" ? used.skill : undefined;
+      send({ text, attachments, ...choice, skill, editMessageId: messageId });
     },
-    [messages, pack, send],
+    [messages, choice, send],
   );
 
   // Sends what was typed on the home page. The mark lives in this tab's own storage, so a
@@ -93,36 +195,81 @@ export function ChatView({
     if (!account || !initialText || sessionStorage.getItem("send-now") !== initialText) return;
     sessionStorage.removeItem("send-now");
     setStarter((s) => ({ text: "", key: s.key + 1 }));
-    send({ text: initialText, pack: account.packs.includes(pack) ? pack : "balanced" });
-  }, [account, initialText, pack, send]);
+    send({ text: initialText, ...choice });
+  }, [account, initialText, choice, send]);
 
   const composer = (
     <Composer
       key={starter.key}
       running={running}
       initialText={starter.text}
-      pack={pack}
-      onPack={choosePack}
-      onStop={agent.stop}
-      onSend={(text, attachments) => {
+      choice={choice}
+      onChoice={changeChoice}
+      onStop={() => agent.stop().catch((error) => toast.error(message(error)))}
+      onCall={temporary ? undefined : () => setCalling(true)}
+      projectId={chat ? (chat.project_id ?? undefined) : projectId}
+      onSend={(text, attachments, focus, uploads, skill) => {
         follow.current = true;
         // The composer moves to the bottom of the page and must start empty there.
         if (starter.text) setStarter((s) => ({ text: "", key: s.key + 1 }));
-        send({ text, attachments, pack, projectId });
+        send({ text, attachments, uploads, ...choice, focus, skill, projectId });
       }}
     />
   );
+
+  if (calling) {
+    return (
+      <div className="chat">
+        <div className="chat-col">
+          <VoiceCall
+            chatId={chat?.id}
+            projectId={projectId}
+            onClose={(saved) => {
+              setCalling(false);
+              follow.current = true;
+              if (saved) agent.open(saved);
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (!messages.length && status !== "loading" && !agent.error) {
     return (
       <div className="chat">
         <div className="chat-col" style={{ overflowY: "auto" }}>
-          <div className="welcome">
-            <h1>
-              What are we <em>making today?</em>
-            </h1>
+          {onTemporary && !projectId && (
+            <div className="temporary-bar">
+              <button
+                type="button"
+                className="btn btn-small temporary-toggle"
+                aria-pressed={temporary}
+                title={temporary ? "Turn off temporary chat" : "Start a chat that is not saved"}
+                onClick={() => onTemporary(!temporary)}
+              >
+                <MessageCircleDashed size={16} /> Temporary chat{temporary && <X size={14} />}
+              </button>
+            </div>
+          )}
+          <div className="welcome" data-temporary={temporary}>
+            <Lumi pose={temporary ? "ninja" : "hello"} />
+            {temporary ? (
+              <>
+                <h1>
+                  This one <em>stays off the record.</em>
+                </h1>
+                <p className="temporary-note">
+                  It is not listed or searchable, and memory is off. The chat and its files are deleted when you leave.
+                </p>
+              </>
+            ) : (
+              <h1>
+                What are we <em>making today?</em>
+              </h1>
+            )}
             {composer}
-            {!projectId && (
+            {!projectId && !temporary && (
               <div className="starters">
                 {STARTERS.map(({ icon: Icon, text }) => (
                   <button type="button" key={text} onClick={() => setStarter((s) => ({ text, key: s.key + 1 }))}>
@@ -139,11 +286,22 @@ export function ChatView({
 
   const title = chat?.title ?? (messages[0] ? partsToText(messages[0].parts).slice(0, 60) : "");
   return (
-    <div className="chat" data-panel={Boolean(panel)}>
+    <div className="chat" data-panel={Boolean(panel || opened)} data-temporary={temporary}>
       <div className="chat-col">
         <header className="chat-head">
-          <h1>{title || "Chat"}</h1>
-          {chat && (
+          <h1>
+            {temporary ? (
+              <span className="temporary-title">
+                <MessageCircleDashed size={16} /> Temporary chat
+              </span>
+            ) : chat ? (
+              <EditableName value={title} label="Rename chat" onSave={rename} />
+            ) : (
+              title || "Chat"
+            )}
+          </h1>
+          {temporary && <span className="meta">Deleted when you leave</span>}
+          {chat && !temporary && (
             <button type="button" className="btn btn-small" onClick={() => share.current?.showModal()}>
               <Share2 size={14} /> Share
             </button>
@@ -161,32 +319,66 @@ export function ChatView({
           }}
         >
           <div className="thread">
-            {messages.map((item, index) => {
-              const isLast = index === messages.length - 1;
-              return (
-                <Message
-                  key={item.id}
-                  message={item}
-                  live={running && isLast}
-                  progress={isLast ? agent.progress : ""}
-                  onOpenArtifact={setPanel}
-                  onEdit={running ? undefined : (text) => edit(item.id, text)}
-                  onRegenerate={!running && isLast ? () => send({ text: "", pack, regenerate: true }) : undefined}
-                />
-              );
-            })}
+            {agent.origin && (
+              <p className="branch-note">
+                <GitBranch size={14} />
+                {agent.origin.title === null ? (
+                  "Branched from a chat that was deleted"
+                ) : (
+                  <span>
+                    Branched from <Link href={`/chat/${agent.origin.id}`}>{agent.origin.title}</Link>
+                  </span>
+                )}
+              </p>
+            )}
+            <CitedFiles.Provider value={cited}>
+              {messages.map((item, index) => {
+                const isLast = index === messages.length - 1;
+                return (
+                  <Message
+                    key={item.id}
+                    message={item}
+                    live={running && isLast}
+                    progress={isLast ? agent.progress : ""}
+                    onOpenArtifact={openArtifact}
+                    onOpenFile={openFile}
+                    onResearch={
+                      running
+                        ? undefined
+                        : (research) => {
+                            follow.current = true;
+                            send({ text: "", ...choice, research });
+                          }
+                    }
+                    onEdit={running ? undefined : (text) => edit(item.id, text)}
+                    onVersion={running ? undefined : version}
+                    onBranch={running || temporary ? undefined : () => branch(item.id)}
+                    onRegenerate={
+                      !running && isLast ? () => send({ text: "", ...choice, regenerate: true }) : undefined
+                    }
+                  />
+                );
+              })}
+            </CitedFiles.Provider>
             {agent.error && (
               <div className="notice" role="alert">
                 <span>{agent.error.message}</span>
-                {agent.error.code === "out_of_credits" || agent.error.code === "upgrade_required" ? (
+                {agent.error.code === "out_of_credits" ? (
+                  <Link className="btn btn-small" href="/settings?section=plan">
+                    Get more credits
+                  </Link>
+                ) : agent.error.code === "upgrade_required" ? (
                   <Link className="btn btn-small" href="/pricing">
                     See plans
                   </Link>
-                ) : agent.error.code !== "load" && !running && messages.length > 0 && chat ? (
+                ) : !["load", "running", "lost"].includes(agent.error.code) &&
+                  !running &&
+                  messages.length > 0 &&
+                  chat ? (
                   <button
                     type="button"
                     className="btn btn-small"
-                    onClick={() => send({ text: "", pack, regenerate: true })}
+                    onClick={() => send({ text: "", ...choice, regenerate: true })}
                   >
                     Try again
                   </button>
@@ -197,7 +389,16 @@ export function ChatView({
         </div>
         {agent.error?.code !== "load" && composer}
       </div>
-      {panel && <ArtifactPanel key={panel.id} artifact={panel} onClose={() => setPanel(null)} />}
+      {opened && <DocumentPanel key={opened.key} asset={opened.asset} at={opened.at} onClose={() => setOpened(null)} />}
+      {panel && (
+        <ArtifactPanel
+          key={panel.id}
+          artifact={panel}
+          canPublish={!temporary}
+          loaded={"content" in panel ? panel : undefined}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {chat && (
         <dialog ref={share} aria-label="Share chat">
           <div className="dialog-body">

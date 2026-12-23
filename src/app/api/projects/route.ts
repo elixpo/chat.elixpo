@@ -7,12 +7,14 @@ export const GET = withUser(async (_request, user) => {
   const { results } = await (await getDb())
     .prepare(
       `SELECT p.*, (SELECT COUNT(*) FROM conversations c WHERE c.project_id = p.id) AS chats,
-              (SELECT COUNT(*) FROM assets a WHERE a.project_id = p.id AND a.origin = 'upload') AS files
+              (SELECT COUNT(*) FROM assets a WHERE a.project_id = p.id AND a.origin = 'upload') AS files,
+              (SELECT json_group_array(title) FROM (SELECT title FROM conversations c WHERE c.project_id = p.id
+                ORDER BY c.updated_at DESC LIMIT 2)) AS recent
          FROM projects p WHERE p.user_id = ? ORDER BY p.updated_at DESC`,
     )
     .bind(user.id)
-    .all();
-  return json({ projects: results });
+    .all<{ recent: string }>();
+  return json({ projects: results.map((p) => ({ ...p, recent: JSON.parse(p.recent) as string[] })) });
 });
 
 export const POST = withUser(async (request, user) => {

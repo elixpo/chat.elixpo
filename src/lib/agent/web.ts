@@ -1,3 +1,4 @@
+import { getEnv } from "@/lib/server/env";
 import { ProviderError } from "./pollinations";
 
 const MAX_BYTES = 1_500_000;
@@ -78,8 +79,9 @@ async function readLimited(response: Response): Promise<string> {
 
 export async function readPage(address: string, signal: AbortSignal) {
   let url = publicUrl(address);
+  const standIn = process.env.NODE_ENV === "production" ? undefined : (await getEnv()).PAGES_BASE_URL;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response = await fetch(url, {
+    const response = await fetch(standIn ? `${standIn}/page?url=${encodeURIComponent(url.href)}` : url, {
       redirect: "manual",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       headers: { "User-Agent": "ElixpoChat/3.0", Accept: "text/html,text/plain,application/json" },

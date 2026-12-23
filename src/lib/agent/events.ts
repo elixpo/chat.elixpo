@@ -23,9 +23,34 @@ export interface AssetRef {
 export interface ArtifactRef {
   id: string;
   title: string;
-  kind: "html" | "markdown" | "code" | "svg";
+  kind: "html" | "markdown" | "code" | "svg" | "mermaid" | "react";
   language?: string | null;
   version: number;
+}
+
+export interface Question {
+  id: string;
+  title: string;
+  text: string;
+  action: string;
+  always: boolean;
+}
+
+/** A research plan, shown as a card. Nothing is searched until the person starts it. */
+export interface ResearchPlan {
+  id: string;
+  title: string;
+  questions: string[];
+  /** One question to the person, only when the request cannot be researched without the answer. */
+  ask?: string;
+  answer?: string;
+  state: "waiting" | "started" | "cancelled";
+  /** Limits of the person's plan. */
+  max: { questions: number; pages: number };
+  /** Expected credits: base + perQuestion for each question. */
+  cost: { base: number; perQuestion: number };
+  /** The share by which a run may pass the expected credits. */
+  margin: number;
 }
 
 export type AgentEvent =
@@ -33,10 +58,14 @@ export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "tool_started"; id: string; name: string; detail: string }
+  /** The turn waits for the person to allow a tool. */
+  | { type: "tool_asking"; id: string; ask: Question }
+  | { type: "tool_allowed"; id: string }
   | { type: "tool_finished"; id: string; name: string; success: boolean; detail?: string }
   | { type: "sources"; id: string; sources: Source[] }
   | { type: "asset"; asset: AssetRef }
   | { type: "artifact"; artifact: ArtifactRef }
+  | { type: "plan"; plan: ResearchPlan }
   | { type: "progress"; label: string }
   | { type: "usage"; input_tokens: number; output_tokens: number; credits: number }
   | { type: "result"; message_id: string; title?: string; finish_reason: FinishReason }
@@ -52,12 +81,16 @@ export type Part =
       id: string;
       name: string;
       detail: string;
-      state: "running" | "done" | "failed";
+      state: "running" | "asking" | "done" | "failed";
+      ask?: Question;
       note?: string;
       sources?: Source[];
     }
   | { type: "asset"; asset: AssetRef }
-  | { type: "artifact"; artifact: ArtifactRef };
+  | { type: "artifact"; artifact: ArtifactRef }
+  | { type: "plan"; plan: ResearchPlan }
+  /** The skill a person chose for this message. */
+  | { type: "skill"; skill: { id: string; name: string } };
 
 /** Folds one event into the message being shown. Used live and when saving. */
 export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
@@ -70,10 +103,18 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
         : [...parts, { type: event.type, text: event.text }];
     case "tool_started":
       return [...parts, { type: "tool", id: event.id, name: event.name, detail: event.detail, state: "running" }];
+    case "tool_asking":
+      return parts.map((part) =>
+        part.type === "tool" && part.id === event.id ? { ...part, state: "asking", ask: event.ask } : part,
+      );
+    case "tool_allowed":
+      return parts.map((part) =>
+        part.type === "tool" && part.id === event.id ? { ...part, state: "running", ask: undefined } : part,
+      );
     case "tool_finished":
       return parts.map((part) =>
         part.type === "tool" && part.id === event.id
-          ? { ...part, state: event.success ? "done" : "failed", note: event.detail }
+          ? { ...part, state: event.success ? "done" : "failed", note: event.detail, ask: undefined }
           : part,
       );
     case "sources":
@@ -87,6 +128,8 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
         ...parts.filter((p) => p.type !== "artifact" || p.artifact.id !== event.artifact.id),
         { type: "artifact", artifact: event.artifact },
       ];
+    case "plan":
+      return [...parts, { type: "plan", plan: event.plan }];
     default:
       return parts;
   }

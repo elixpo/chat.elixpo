@@ -30,7 +30,7 @@ async function trigger(
   }
 }
 
-/** The only email this app sends. Elixpo Pay emails people about payments and plans. */
+/** Elixpo Pay emails people about payments and plans. */
 export async function sendWelcome(user: SessionUser) {
   const env = await getEnv();
   await trigger(
@@ -38,5 +38,28 @@ export async function sendWelcome(user: SessionUser) {
     user.email,
     { name: user.displayName, app_url: env.APP_URL ?? "" },
     `chat-welcome-${user.id}`,
+  );
+}
+
+/** Whether this deployment can email people about finished tasks. */
+export async function canSendTaskReady(): Promise<boolean> {
+  const env = await getEnv();
+  return Boolean(env.MAILS_TASK_URL && env.MAILS_SIGNING_SECRET);
+}
+
+/** Says that the result of a scheduled task is ready. Only for tasks where the person asked for it. */
+export async function sendTaskReady(task: { to: string; name: string; title: string; chatId: string; runId: string }) {
+  const env = await getEnv();
+  const app = env.APP_URL ?? "";
+  await trigger(
+    env.MAILS_TASK_URL,
+    task.to,
+    {
+      name: task.name,
+      task_title: task.title,
+      result_url: `${app}/chat/${task.chatId}`,
+      tasks_url: `${app}/tasks`,
+    },
+    `chat-task-${task.runId}`,
   );
 }

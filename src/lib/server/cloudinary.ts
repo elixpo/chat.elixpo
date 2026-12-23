@@ -6,7 +6,7 @@ import { getEnv } from "./env";
 export type CloudAccount =
   { cloudName: string; apiKey: string; apiSecret: string } | { cloudName: string; oauthToken: string };
 
-export type ResourceType = "image" | "video";
+export type ResourceType = "image" | "video" | "raw";
 
 const isConnected = (account: CloudAccount): account is Extract<CloudAccount, { oauthToken: string }> =>
   "oauthToken" in account;
@@ -73,7 +73,8 @@ export async function upload(account: CloudAccount, type: ResourceType, publicId
     new Blob([media.bytes], { type: media.mime }),
   );
   return {
-    key: `v${result.version}/${result.public_id}.${result.format}`,
+    // Raw files are stored under exactly the name they were given, without a format.
+    key: `v${result.version}/${result.public_id}${type === "raw" ? "" : `.${result.format}`}`,
     size: Number(result.bytes) || media.bytes.byteLength,
   };
 }
@@ -108,7 +109,7 @@ export async function download(
 export async function destroyFolder(prefix: string): Promise<void> {
   const account = await platformAccount();
   const authorization = `Basic ${btoa(`${account.apiKey}:${account.apiSecret}`)}`;
-  for (const type of ["image", "video"] as const) {
+  for (const type of ["image", "video", "raw"] as const) {
     let cursor = "";
     do {
       const query = new URLSearchParams({ prefix, ...(cursor ? { next_cursor: cursor } : {}) });

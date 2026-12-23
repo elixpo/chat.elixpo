@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import type { AssetRef } from "@/lib/agent/events";
 import type { Media } from "@/lib/agent/pollinations";
+import { documentType } from "@/lib/documents/shared";
 import { type CloudAccount, destroy, download, platformAccount, type ResourceType, upload } from "./cloudinary";
 import { connectedAccount } from "./cloudinary-connection";
 import { getDb } from "./env";
@@ -24,6 +25,8 @@ export interface AssetRow {
   params: string | null;
   text_content: string | null;
   created_at: number;
+  /** Belongs to a temporary chat and is deleted with it. */
+  temporary: number;
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -60,7 +63,8 @@ export const assetRef = (row: AssetRow): AssetRef => ({
   ...(row.prompt ? { prompt: row.prompt } : {}),
 });
 
-const resourceType = (kind: AssetRef["kind"]): ResourceType => (kind === "image" ? "image" : "video");
+const resourceType = (kind: AssetRef["kind"]): ResourceType =>
+  kind === "image" ? "image" : kind === "file" ? "raw" : "video";
 
 export interface StorageTarget {
   storage: "platform" | "personal";
@@ -109,8 +113,18 @@ export async function saveAsset(input: {
     params: input.params ? JSON.stringify(input.params) : null,
     text_content: input.textContent ?? null,
     created_at: Date.now(),
+    temporary: 0,
   };
-  if (kind === "file") row.size = new TextEncoder().encode(row.text_content ?? "").byteLength;
+  if (input.conversationId) {
+    const chat = await (await getDb())
+      .prepare("SELECT temporary FROM conversations WHERE id = ?")
+      .bind(input.conversationId)
+      .first<{ temporary: number }>();
+    if (!chat) throw new HttpError(404, "That chat does not exist.", "not_found");
+    row.temporary = chat.temporary;
+  }
+  // Text lives in the row itself. A PDF or Office file keeps its original beside the text read from it.
+  if (kind === "file" && !documentType(mime)) row.size = new TextEncoder().encode(row.text_content ?? "").byteLength;
   else {
     const { storage, account } = input.target ?? (await storageTarget(input.userId));
     const folder = storage === "personal" ? "elixpo-chat" : userFolder(input.userId);
@@ -131,8 +145,8 @@ export async function saveAsset(input: {
   await (await getDb())
     .prepare(
       `INSERT INTO assets (id, user_id, conversation_id, project_id, kind, origin, name, mime, size, storage,
-         cloud_name, storage_key, prompt, model, params, text_content, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         cloud_name, storage_key, prompt, model, params, text_content, created_at, temporary)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(...Object.values(row))
     .run();

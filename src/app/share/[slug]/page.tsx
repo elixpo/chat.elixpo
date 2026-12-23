@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SharedChat } from "@/components/chat/shared-chat";
 import { SiteHeader } from "@/components/site/header";
 import { getArtifactsForShare } from "@/lib/agent/artifacts";
-import { getMessages, getShared, messageView } from "@/lib/chat/db";
+import { getMessages, getShared, messageView, parseParts } from "@/lib/chat/db";
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamic = "force-dynamic";
@@ -18,6 +18,9 @@ export default async function Page({ params }: Props) {
   const chat = await getShared((await params).slug);
   if (!chat) notFound();
   const [rows, artifacts] = await Promise.all([getMessages(chat.id), getArtifactsForShare(chat.id)]);
+  const mentioned = new Set(
+    rows.flatMap((row) => parseParts(row).flatMap((part) => (part.type === "artifact" ? [part.artifact.id] : []))),
+  );
   // Reasoning and attached files are the owner's; only what the page shows is sent.
   const messages = rows.map(messageView).map((message) => ({
     ...message,
@@ -29,7 +32,7 @@ export default async function Page({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <SharedChat title={chat.title} messages={messages} artifacts={artifacts} />
+      <SharedChat title={chat.title} messages={messages} artifacts={artifacts.filter((a) => mentioned.has(a.id))} />
     </>
   );
 }

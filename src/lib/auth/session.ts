@@ -7,6 +7,7 @@ const LIFETIME_SECONDS = 15 * 24 * 60 * 60;
 export interface SessionUser {
   id: string;
   email: string;
+  username: string | null;
   displayName: string;
   avatarUrl: string | null;
 }
@@ -14,6 +15,7 @@ export interface SessionUser {
 const DEV_USER: SessionUser = {
   id: "dev-user-local",
   email: "dev@elixpo.local",
+  username: "dev",
   displayName: "Dev User",
   avatarUrl: null,
 };
@@ -39,12 +41,12 @@ export async function upsertUser(user: SessionUser): Promise<{ isNew: boolean }>
   const existing = await db.prepare("SELECT id FROM users WHERE id = ?").bind(user.id).first();
   await db
     .prepare(
-      `INSERT INTO users (id, email, display_name, avatar_url, created_at, last_seen_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET email = excluded.email, display_name = excluded.display_name,
+      `INSERT INTO users (id, email, username, display_name, avatar_url, created_at, last_seen_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET email = excluded.email, username = excluded.username, display_name = excluded.display_name,
          avatar_url = excluded.avatar_url, last_seen_at = excluded.last_seen_at`,
     )
-    .bind(user.id, user.email, user.displayName, user.avatarUrl, now, now)
+    .bind(user.id, user.email, user.username, user.displayName, user.avatarUrl, now, now)
     .run();
   return { isNew: !existing };
 }
@@ -71,16 +73,23 @@ export async function getSessionUser(cookieHeader: string | null): Promise<Sessi
   if (!token) return null;
   const row = await (await getDb())
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.avatar_url
+      `SELECT u.id, u.email, u.username, u.display_name, u.avatar_url
          FROM auth_sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
     .bind(await sha256Hex(token), Date.now())
-    .first<{ id: string; email: string; display_name: string | null; avatar_url: string | null }>();
+    .first<{
+      id: string;
+      email: string;
+      username: string | null;
+      display_name: string | null;
+      avatar_url: string | null;
+    }>();
   return (
     row && {
       id: row.id,
       email: row.email,
+      username: row.username,
       displayName: row.display_name || row.email.split("@")[0],
       avatarUrl: row.avatar_url,
     }

@@ -3,6 +3,7 @@
 | File | Where it goes |
 |---|---|
 | Text and code files | D1, in `assets.text_content` |
+| PDF, Word, Excel and PowerPoint files | The same place as images, as `raw` files. Their text and index are in D1 |
 | Images, video, audio | Elixpo's Cloudinary, as `authenticated` files |
 | Images, video, audio of someone who connected their own | Their Cloudinary, in `elixpo-chat/` |
 

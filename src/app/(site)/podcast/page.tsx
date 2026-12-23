@@ -1,18 +1,8 @@
-import type { Metadata } from "next";
-import { PodcastPlayer } from "@/components/site/podcast-player";
+import { ShowPage, showMetadata } from "@/components/site/show-page";
 
-export const metadata: Metadata = { title: "Podcast", description: "The latest Elixpo podcast episode." };
+export const dynamic = "force-dynamic";
+export const generateMetadata = () => showMetadata("podcast");
 
 export default function Page() {
-  return (
-    <>
-      <header className="page-head">
-        <h1>One topic, properly explained.</h1>
-        <p>The latest episode, with its transcript as it plays.</p>
-      </header>
-      <div className="page-body">
-        <PodcastPlayer />
-      </div>
-    </>
-  );
+  return <ShowPage kind="podcast" />;
 }

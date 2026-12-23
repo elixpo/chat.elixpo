@@ -1,6 +1,7 @@
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
+import { askPerson } from "@/lib/connectors/approvals";
 import type { CatalogModel } from "@/lib/models/catalog";
-import type { Pack } from "@/lib/models/packs";
+import type { Effort, Pack } from "@/lib/models/packs";
 import { HttpError } from "@/lib/server/http";
 import type { AgentEvent, FinishReason } from "./events";
 import { type ChatMessage, type ChatResult, ProviderError, streamChat, type ToolCall } from "./pollinations";
@@ -25,6 +26,7 @@ const MAX_TOOL_OUTPUT = 30_000;
 export async function runTurn(input: {
   pack: Pack;
   models: CatalogModel[];
+  effort?: Effort;
   messages: ChatMessage[];
   context: ToolContext;
   emit: (event: AgentEvent) => void;
@@ -42,12 +44,17 @@ export async function runTurn(input: {
     outputTokens: 0,
   };
   let candidates = input.models;
+  const creditsLeft = () => context.creditsLeft?.() ?? Number.POSITIVE_INFINITY;
+  let lastCost = 1;
 
   while (true) {
     if (context.signal.aborted) return { ...summary, finish: "cancelled" };
     summary.steps++;
     // The last step gets no tools, so a turn always ends with an answer.
-    const last = summary.steps >= pack.maxSteps || summary.toolCalls >= pack.maxToolCalls;
+    // A task near its credit limit answers while it still can: a step costs about what the one before did.
+    const last =
+      summary.steps >= pack.maxSteps || summary.toolCalls >= pack.maxToolCalls || creditsLeft() <= lastCost * 2;
+    if (creditsLeft() <= 0) return { ...summary, finish: "limit" };
     if (last && summary.toolCalls) {
       summary.finish = "limit";
       messages.push({
@@ -57,21 +64,27 @@ export async function runTurn(input: {
     }
     await requireCredits(context.userId, context.plan);
 
-    const { model, value, text } = await askModel(candidates, messages, last ? [] : schemas, context, emit);
+    const { model, value, text } = await askModel(
+      candidates,
+      messages,
+      last ? [] : schemas,
+      input.effort,
+      context,
+      emit,
+    );
     // Stay on the model that worked for the rest of the turn.
     candidates = [model, ...candidates.filter((m) => m.id !== model.id)];
     summary.model = model.id;
     summary.inputTokens += value.usage.inputTokens;
     summary.outputTokens += value.usage.outputTokens;
-    context.addCredits(
-      await recordUsage({
-        userId: context.userId,
-        kind: "text",
-        model,
-        usage: value.usage,
-        runId: context.runId,
-      }),
-    );
+    lastCost = await recordUsage({
+      userId: context.userId,
+      kind: "text",
+      model,
+      usage: value.usage,
+      runId: context.runId,
+    });
+    context.addCredits(lastCost);
 
     if (last || !value.toolCalls.length) return summary;
 
@@ -87,6 +100,7 @@ async function askModel(
   candidates: CatalogModel[],
   messages: ChatMessage[],
   tools: ReturnType<typeof toolSchemas>,
+  effort: Effort | undefined,
   context: ToolContext,
   emit: (event: AgentEvent) => void,
 ): Promise<{ model: CatalogModel; value: ChatResult; text: string }> {
@@ -95,7 +109,7 @@ async function askModel(
     let text = "";
     let shown = false;
     try {
-      const stream = streamChat({ model, messages, tools, signal: context.signal });
+      const stream = streamChat({ model, messages, tools, effort, signal: context.signal });
       while (true) {
         const next = await stream.next();
         if (next.done === true) return { model, value: next.value, text };
@@ -160,6 +174,19 @@ async function runTool(
     return `Error: ${problem}`;
   }
   try {
+    const ask = await tool.asks?.(args, context);
+    if (ask && context.unattended) {
+      emit({ type: "tool_finished", id: call.id, name, success: false, detail: "Needs your approval" });
+      return "This needs the user's approval and they are not here, so nothing was changed. Go on without it and say so in the result.";
+    }
+    if (ask) {
+      const answer = await askPerson(name, call.id, ask, context, emit);
+      if (answer !== "yes") {
+        const note = answer === "no" ? "You said no" : "No answer in time";
+        emit({ type: "tool_finished", id: call.id, name, success: false, detail: note });
+        return "The user did not allow this, so nothing was changed. Do not try it again unless they ask.";
+      }
+    }
     const result = await tool.run(args, context);
     if (result.sources?.length) emit({ type: "sources", id: call.id, sources: result.sources });
     emit({ type: "tool_finished", id: call.id, name, success: true, detail: result.note });

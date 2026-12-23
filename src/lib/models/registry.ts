@@ -1,6 +1,6 @@
 import { getDb, getEnv } from "@/lib/server/env";
 import { type CatalogModel, diffCatalog, findModel, type ModelChange, parseCatalog } from "./catalog";
-import { MEDIA_ROUTES, type MediaTask, PACKS, type PackId, resolveRoute } from "./packs";
+import { MEDIA_ROUTES, type MediaTask, PACKS, PAID_MEDIA_ROUTES, type PackId, resolveRoute } from "./packs";
 import snapshot from "./snapshot.json";
 
 const SNAPSHOT = snapshot as unknown as CatalogModel[];
@@ -23,13 +23,17 @@ export async function getModels(): Promise<CatalogModel[]> {
   }
 }
 
-export async function modelsForPack(pack: PackId): Promise<CatalogModel[]> {
-  return resolveRoute(await getModels(), PACKS[pack].models);
+/** The pack's route, led by the model the person picked, if it is available. */
+export async function modelsForPack(pack: PackId, preferred?: string): Promise<CatalogModel[]> {
+  const models = await getModels();
+  const route = resolveRoute(models, PACKS[pack].models);
+  const [chosen] = preferred ? resolveRoute(models, [preferred]) : [];
+  return chosen ? [chosen, ...route.filter((m) => m.id !== chosen.id)] : route;
 }
 
-export async function modelsForTask(task: MediaTask, preferred?: string): Promise<CatalogModel[]> {
+export async function modelsForTask(task: MediaTask, preferred?: string, paid = false): Promise<CatalogModel[]> {
   const models = await getModels();
-  const route = resolveRoute(models, MEDIA_ROUTES[task]);
+  const route = resolveRoute(models, [...((paid && PAID_MEDIA_ROUTES[task]) || []), ...MEDIA_ROUTES[task]]);
   const chosen = preferred ? findModel(models, preferred) : undefined;
   return chosen ? [chosen, ...route.filter((m) => m.id !== chosen.id)] : route;
 }

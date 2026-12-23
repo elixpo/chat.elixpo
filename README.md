@@ -52,12 +52,16 @@ history, and that repository stays archived.
 
 - **💬 Chat with tools.** The agent picks a tool, shows each step and lists its sources. Replies
   can be read aloud, and you can dictate a message or share a conversation.
-- **🎨 Make media.** Ask in a chat, or use the Studio for images, video, speech and music with
+- **🎙️ Talk to Lumi.** Call the assistant, interrupt it, and let it search while you speak. The
+  call is saved as a chat.
+- **🎨 Make media.** Ask in a chat, or use the Studio for images and video with
   recipes and styles.
 - **🧩 Build artifacts.** Documents, pages and small apps open next to the chat, where you can
   run, edit and download them.
 - **🗂️ Keep work together.** Projects share files and instructions. The library holds everything
   you made or attached.
+- **🔌 Connect your apps.** Write for LixBlogs, draw on a LixSketch canvas, or add any remote MCP
+  server. It asks before it changes anything.
 - **⚡ Choose the effort.** Four model packs: Quick, Balanced, Deep and Code. If a model fails,
   the next one in the pack takes over.
 - **🔒 Store files in your own cloud.** Connect your Cloudinary account and new files go there
@@ -103,13 +107,15 @@ copy `.env.example` to `.env.local` and fill it in.
 
 | Command | What it does |
 | --- | --- |
+| `npm run dev:voice` | Adds voice calls to `npm run dev`, on port 8787. Needs real keys and `CRON_SECRET` in `.env.local` |
 | `npm test` | Tests, with no network |
+| `npm run test:browser` | Browser tests against the mock. Set `CHROMIUM_PATH` to use a browser you already have |
 | `npm run typecheck` | TypeScript |
 | `./biome.sh` | Formats and fixes. `./biome.sh ci` only checks |
 | `npm run models:check` | Says whether the committed model list is out of date |
 | `npm run preview` | Cloudflare build and local Worker |
 | `npm run deploy` | Cloudflare build and deploy |
-| `npm run generate` | News and podcast pipeline |
+| `npm run shows` | Make the day's podcast and news ([docs](docs/SHOWS.md)) |
 
 ## The ecosystem
 
@@ -172,7 +178,7 @@ flowchart LR
 | Studio, library and projects | `src/components/app`, `src/lib/studio` |
 | Model catalogue and packs | `src/lib/models` |
 | Plans and credits | `src/lib/billing` |
-| News, podcast and weather | `src/lib/pipeline`, `src/lib/weather.ts` |
+| News, podcast and weather | `scripts/daily-shows.mjs`, `src/lib/shows.ts`, `src/lib/weather.ts` |
 
 - **In depth:** [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md) and
   [database migrations](migrations/README.md).

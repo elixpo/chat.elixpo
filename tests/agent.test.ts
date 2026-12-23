@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { GET as readAsset } from "@/app/api/assets/[id]/route";
 import { POST as ask } from "@/app/api/chat/route";
+import { PATCH as saveSettings } from "@/app/api/settings/route";
 import { replaceOnce } from "@/lib/agent/artifacts";
 import { type AgentEvent, applyEvent, type Part } from "@/lib/agent/events";
 import { getMessages, messageView, setShared } from "@/lib/chat/db";
@@ -98,6 +99,27 @@ test("a remembered fact reaches the next chat", async () => {
   await turn({ text: "hello" });
   const system = mock.requests.filter((r: any) => r.body?.stream).at(-1)?.body.messages[0].content;
   expect(system).toContain("Prefers metric units");
+});
+
+test("the picked model, effort, focus and manner reach the model", async () => {
+  await saveSettings(
+    new Request("https://chat.test/api/settings", {
+      method: "PATCH",
+      headers: { cookie: "elixpo_session=token-u1", origin: "https://chat.test", host: "chat.test" },
+      body: JSON.stringify({ preferences: { persona: "teacher", nickname: "Ada", length: "nonsense" } }),
+    }),
+    context(),
+  );
+  await turn({ text: "hello", model: "anthropic/claude-haiku-5.5", effort: "high", focus: "document" });
+  const sent = mock.requests.filter((r: any) => r.body?.stream).at(-1)?.body;
+  expect(sent).toMatchObject({ model: "anthropic/claude-haiku-5.5", reasoning_effort: "high" });
+  expect(sent.messages[0].content).toContain("The user is Ada.");
+  expect(sent.messages[0].content).toContain("Teach.");
+  expect(sent.messages[0].content).toContain("The user chose Document");
+  const refused = async (model: string) =>
+    (await ask(request({ pack: "balanced", text: "x", model }), context())).status;
+  expect(await refused("anthropic/claude-opus-5.6")).toBe(402);
+  expect(await refused("made/up")).toBe(400);
 });
 
 test("access rules", async () => {

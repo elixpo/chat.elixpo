@@ -27,6 +27,7 @@ export function useMock(url: string) {
   Object.assign(world.env, {
     POLLINATIONS_BASE_URL: url,
     CLOUDINARY_BASE_URL: url,
+    PAGES_BASE_URL: url,
     CLOUDINARY_CLOUD_NAME: "platform",
     CLOUDINARY_API_KEY: "key",
     CLOUDINARY_API_SECRET: "platform-secret",
@@ -49,5 +50,5 @@ export function addUser(id = "u1") {
   world.sql
     .prepare("INSERT INTO users (id, email, display_name, created_at, last_seen_at) VALUES (?, ?, ?, 0, 0)")
     .run(id, `${id}@example.com`, id);
-  return { id, email: `${id}@example.com`, displayName: id, avatarUrl: null };
+  return { id, email: `${id}@example.com`, username: null, displayName: id, avatarUrl: null };
 }

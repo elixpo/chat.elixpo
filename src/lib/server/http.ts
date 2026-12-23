@@ -42,7 +42,7 @@ export function withUser<P extends Params = Params>(
 }
 
 /** Browsers send Origin on every non-GET request; another site's is refused. */
-function assertSameOrigin(request: Request) {
+export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return;
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
