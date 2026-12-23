@@ -5535,3 +5535,23 @@ kbd {
     display: none;
   }
 }
+
+/* Signing in a terminal */
+.device .panel {
+  max-width: 34rem;
+  margin: 6vh auto 0;
+}
+.device .lumi {
+  width: 7rem;
+}
+.device h1 {
+  font-size: 1.9rem;
+}
+.device p > svg {
+  vertical-align: -0.2em;
+}
+.device .device-code {
+  font-family: var(--mono);
+  font-size: 1.7rem;
+  letter-spacing: 0.12em;
+}
