@@ -34,7 +34,7 @@ import { uploadFile } from "./upload";
 export { uploadFile };
 
 const FOCUS_MENU: Record<Focus, { icon: typeof Globe; note: string }> = {
-  research: { icon: Globe, note: "Several searches, with sources" },
+  research: { icon: Globe, note: "Plans first, then writes a checked report" },
   image: { icon: ImageIcon, note: "Draw or edit a picture" },
   video: { icon: Video, note: "A clip of up to 10 seconds" },
   document: { icon: NotebookPen, note: "Opens beside the chat" },

@@ -243,6 +243,14 @@ export function ChatView({
                     progress={isLast ? agent.progress : ""}
                     onOpenArtifact={openArtifact}
                     onOpenFile={openFile}
+                    onResearch={
+                      running
+                        ? undefined
+                        : (research) => {
+                            follow.current = true;
+                            send({ text: "", ...choice, research });
+                          }
+                    }
                     onEdit={running ? undefined : (text) => edit(item.id, text)}
                     onRegenerate={
                       !running && isLast ? () => send({ text: "", ...choice, regenerate: true }) : undefined

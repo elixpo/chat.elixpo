@@ -3964,3 +3964,75 @@ kbd {
     padding-inline: 0.7rem;
   }
 }
+
+/* Research: the plan before a run and the steps during it */
+.plan-card {
+  margin: 0 0 1rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--ink);
+  border-radius: 1.1rem;
+  background: var(--card);
+}
+.plan-card:not([data-state="waiting"]) {
+  border-color: var(--line);
+}
+.plan-card header {
+  display: flex;
+  gap: 0.8rem;
+}
+.plan-card header svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--blue);
+}
+.plan-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.plan-card header p {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+}
+.plan-card ol {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1rem 0;
+  padding-left: 1.4rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.plan-edit {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+.plan-edit .input {
+  padding: 0.5rem 0.7rem;
+  resize: none;
+}
+.plan-card .field {
+  margin: 1rem 0 0;
+}
+.plan-card .field p {
+  margin: 0;
+}
+.plan-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.plan-card footer p {
+  flex: 1 1 15rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.plan-card footer .dialog-actions {
+  margin: 0;
+}

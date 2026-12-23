@@ -23,6 +23,7 @@ import { api, message as errorText } from "@/lib/client";
 import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
+import { isResearch, PlanCard, type ResearchStart, ResearchSteps } from "./research";
 
 const TOOL_LABELS: Record<string, string> = {
   web_search: "Searched the web",
@@ -211,6 +212,7 @@ export function Message({
   onOpenFile,
   onRegenerate,
   onEdit,
+  onResearch,
 }: {
   message: MessageView;
   live?: boolean;
@@ -218,6 +220,7 @@ export function Message({
   readOnly?: boolean;
   onOpenArtifact: (artifact: ArtifactRef | LoadedArtifact) => void;
   onOpenFile?: (asset: AssetRef) => void;
+  onResearch?: (start: ResearchStart) => void;
 } & MessageActions) {
   const [draft, setDraft] = useState<string | null>(null);
   const [rating, setRating] = useState(message.rating ?? 0);
@@ -319,6 +322,9 @@ export function Message({
   return (
     <article className="turn" aria-label="Elixpo" aria-busy={live}>
       {group(message.parts).map((part, index) => {
+        if (part.type === "plan") return <PlanCard key={part.plan.id} plan={part.plan} onStart={onResearch} />;
+        if (part.type === "steps" && part.steps.some(isResearch))
+          return <ResearchSteps key={`steps-${index}`} steps={part.steps.filter(isResearch)} live={live} />;
         if (part.type === "steps") return <Steps key={`steps-${index}`} steps={part.steps} live={live} />;
         if (part.type === "text") return <Markdown key={`text-${index}`} text={part.text} />;
         if (part.type === "asset") return <AssetFigure key={part.asset.id} asset={part.asset} />;
@@ -326,7 +332,8 @@ export function Message({
       })}
       {live &&
         (progress || last?.type !== "text") &&
-        !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) && (
+        !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) &&
+        last?.type !== "plan" && (
           <p className="working" role="status">
             <LoaderCircle className="spin" size={16} /> {progress || "Working"}
           </p>
@@ -335,7 +342,7 @@ export function Message({
       {!live && message.status === "limit" && (
         <p className="meta">This turn reached its step limit. Ask to continue.</p>
       )}
-      {!live && !readOnly && (
+      {!live && !readOnly && (text || onRegenerate) && (
         <div className="turn-actions">
           {text && <CopyButton text={text} />}
           <button
