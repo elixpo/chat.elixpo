@@ -4,7 +4,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 
 | Name | Where it comes from | Needed for |
 |---|---|---|
-| `POLLINATIONS_API_KEY` | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys). Allow text, image, video, audio, realtime and search models | Everything |
+| `POLLINATIONS_API_KEY` | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys). Allow text, image, video, audio, realtime, search and embedding models | Everything |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary > Settings > API Keys | Files |
 | `CLOUDINARY_API_KEY` | Same page | Files |
 | `CLOUDINARY_API_SECRET` | Same page | Files |

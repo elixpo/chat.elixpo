@@ -7,7 +7,7 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Chat with streaming, stop, edit, retry | Yes | Yes | Yes |
 | Choose effort | Yes | Yes | Yes, as packs |
 | Web search with sources | Yes | Yes | Yes |
-| File, image and audio attachments | Yes | Yes | Yes. No PDF or Office files yet |
+| File, image and audio attachments | Yes | Yes | Yes, with PDF, Word, Excel and PowerPoint. 10 MB each |
 | Image creation and editing | No | Yes | Yes |
 | Video creation | No | Yes | Yes, paid plans |
 | Speech and music creation | No | Speech | Yes |
@@ -23,7 +23,7 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Connectors and MCP | Yes | Yes | Yes. Remote MCP servers, LixBlogs, LixSketch |
 | Skills | Yes | Yes | Planned |
 | Scheduled tasks | Yes | Yes | Planned |
-| Deep research reports | Yes | Yes | Planned. The Deep pack runs up to 20 steps |
+| Deep research reports | Yes | Yes | Yes, with a plan first and each citation checked. Public web only |
 | Temporary chats | Yes | Yes | Planned |
 | Branch a chat | Partly | Yes | Planned |
 | Turns that continue after the page closes | Yes | Yes | Planned |
