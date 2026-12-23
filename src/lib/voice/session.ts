@@ -1,6 +1,6 @@
 import { TOOLS } from "@/lib/agent/tools";
 import type { SessionUser } from "@/lib/auth/session";
-import { creditsUsedToday, getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
+import { getBalance, getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import { type Conversation, createConversation, getMessages, requireConversation, saveMessage } from "@/lib/chat/db";
 import { type PersonaId, parsePreferences } from "@/lib/chat/preferences";
 import { gather, shorten } from "@/lib/chat/turn";
@@ -32,8 +32,10 @@ async function voiceModel() {
   return model;
 }
 
-const left = async (userId: string) =>
-  Math.max(0, (await getPlan(userId)).dailyCredits - (await creditsUsedToday(userId)));
+const left = async (userId: string) => {
+  const { daily, extra } = await getBalance(userId, await getPlan(userId));
+  return daily + extra;
+};
 
 /** Checks that a call may start and prepares what the model is told. */
 export async function startCall(user: SessionUser, chatId?: string, projectId?: string): Promise<CallSetup> {

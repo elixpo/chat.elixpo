@@ -235,7 +235,11 @@ export function relay(browser: Socket, model: Socket, setup: CallSetup, hooks: H
           }
           const saved = await hooks.save(waits ? { ...exchange, user: "", sources: [] } : exchange);
           if (saved.conversationId) tell({ type: "saved", ...saved });
-          if (saved.left <= 0) return end("credits", "You have used today's credits. They refill at midnight UTC.");
+          if (saved.left <= 0)
+            return end(
+              "credits",
+              "You have used your credits. The daily ones refill at midnight UTC, or you can add extra credits now.",
+            );
         }
         if (response?.status === "failed") {
           return end("error", "The voice model could not answer. Try again in a moment.");

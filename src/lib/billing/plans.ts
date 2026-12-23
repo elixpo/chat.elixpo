@@ -70,6 +70,14 @@ export const PLANS: Record<PlanId, Plan> = {
   },
 };
 
+/** Extra credits, bought once and used after the daily allowance. Prices are also in billing/credits.json. */
+export const CREDIT_PACKS = [
+  { id: "credits_1000", credits: 1000, price: { usd: 3, inr: 249 } },
+  { id: "credits_5000", credits: 5000, price: { usd: 12, inr: 999 } },
+  { id: "credits_15000", credits: 15_000, price: { usd: 30, inr: 2499 } },
+] as const;
+export const creditPack = (id: unknown) => CREDIT_PACKS.find((pack) => pack.id === id);
+
 export const isPlanId = (value: unknown): value is PlanId => typeof value === "string" && value in PLANS;
 
 export interface Usage {
