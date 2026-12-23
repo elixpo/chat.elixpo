@@ -10,7 +10,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const env = await getEnv();
     const user = await getSessionUser(request.headers.get("cookie"));
     const row = await env.DB.prepare(
-      `SELECT a.*, COALESCE(c.is_shared, 0) AS shared FROM assets a
+      // A branched chat shows files that were made in the chat it came from.
+      `SELECT a.*, COALESCE(c.is_shared, 0) OR EXISTS (
+           SELECT 1 FROM conversations b JOIN messages m ON m.conversation_id = b.id
+            WHERE b.user_id = a.user_id AND b.is_shared = 1 AND b.branched_from IS NOT NULL AND m.hidden = 0
+              AND instr(m.parts, '"id":"' || a.id || '"') > 0) AS shared FROM assets a
          LEFT JOIN conversations c ON c.id = a.conversation_id WHERE a.id = ?`,
     )
       .bind(id)

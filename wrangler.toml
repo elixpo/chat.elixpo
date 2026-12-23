@@ -8,10 +8,23 @@ assets = { directory = ".open-next/assets", binding = "ASSETS" }
 CORS_ORIGIN = "https://chat.elixpo.com"
 APP_URL = "https://chat.elixpo.com"
 
-# Refreshes the model catalogue (see src/lib/models/registry.ts), and tidies up
-# sandboxes every ten minutes (see src/lib/sandbox/lifecycle.ts).
+# The first line refreshes the model catalogue, the second runs scheduled tasks and
+# deletes old temporary chats, and tidies up sandboxes. worker/index.ts maps each line to its routes.
 [triggers]
-crons = ["17 */6 * * *", "*/10 * * * *"]
+crons = ["17 */6 * * *", "*/5 * * * *"]
+
+# A long turn reads many streamed replies. Durable Objects use this limit too.
+[limits]
+cpu_ms = 120_000
+
+# One object for each running turn (worker/turn-room.ts).
+[[durable_objects.bindings]]
+name = "TURNS"
+class_name = "TurnRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TurnRoom"]
 
 [[d1_databases]]
 binding = "DB"

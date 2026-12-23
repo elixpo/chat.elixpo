@@ -11,6 +11,8 @@ export interface Plan {
   packs: PackId[];
   video: boolean;
   sandbox: SandboxLimits;
+  /** Scheduled tasks that can be active at the same time. */
+  tasks: number;
   /** Whole currency units. Elixpo Pay owns the charged amount: billing/catalog.json. */
   price: { usd: { month: number; year: number }; inr: { month: number; year: number } };
   features: string[];
@@ -45,6 +47,7 @@ export const PLANS: Record<PlanId, Plan> = {
     packs: ["quick", "balanced"],
     video: false,
     sandbox: { runSeconds: 60, working: 1, kept: 3, turnMinutes: 10, turnCredits: 25 },
+    tasks: 1,
     price: { usd: { month: 0, year: 0 }, inr: { month: 0, year: 0 } },
     features: [
       "30 credits a day",
@@ -61,6 +64,7 @@ export const PLANS: Record<PlanId, Plan> = {
     packs: ["quick", "balanced", "deep"],
     video: false,
     sandbox: { runSeconds: 120, working: 1, kept: 10, turnMinutes: 20, turnCredits: 80 },
+    tasks: 5,
     price: { usd: { month: 8, year: 80 }, inr: { month: 399, year: 3990 } },
     features: ["90 credits a day", "Deep pack for harder questions", "Everything in Free"],
   },
@@ -72,6 +76,7 @@ export const PLANS: Record<PlanId, Plan> = {
     packs: ["quick", "balanced", "deep", "code"],
     video: true,
     sandbox: { runSeconds: 240, working: 2, kept: 30, turnMinutes: 45, turnCredits: 300 },
+    tasks: 20,
     price: { usd: { month: 20, year: 200 }, inr: { month: 1999, year: 19990 } },
     features: ["450 credits a day", "Code pack", "Video generation", "Everything in Plus"],
   },
@@ -83,6 +88,7 @@ export const PLANS: Record<PlanId, Plan> = {
     packs: ["quick", "balanced", "deep", "code"],
     video: true,
     sandbox: { runSeconds: 240, working: 3, kept: 60, turnMinutes: 55, turnCredits: 1000 },
+    tasks: 50,
     price: { usd: { month: 50, year: 500 }, inr: { month: 4999, year: 49990 } },
     features: ["1,100 credits a day", "Everything in Pro"],
   },

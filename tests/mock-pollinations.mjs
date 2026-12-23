@@ -4,7 +4,7 @@
  * POLLINATIONS_BASE_URL=http://127.0.0.1:4010
  *
  * The last user message picks the behaviour: "search", "draw", "app", "speak",
- * "remember", "slow", "down" (first model fails), anything else is plain text.
+ * "remember", "schedule", "slow", "down" (first model fails), anything else is plain text.
  *
  * It also runs sandboxes and answers for GitHub: see mock-sandbox.mjs.
  * It also answers for Cloudinary: set CLOUDINARY_BASE_URL to the same address.
@@ -114,6 +114,17 @@ const PLANS = {
   ],
   publish: [{ name: "blogs__publish_post", args: { blog_id: "b1" } }],
   remember: [{ name: "remember", args: { fact: "Prefers metric units" } }],
+  schedule: [
+    {
+      name: "create_task",
+      args: {
+        title: "Morning news",
+        instructions: "Search the news about reefs and list the three main stories.",
+        repeat: "weekdays",
+        time: "08:00",
+      },
+    },
+  ],
 };
 const ANSWERS = {
   analyse: "I removed the row with no amount and charted the rest. The cleaned file is ready to download.",
@@ -127,6 +138,7 @@ const ANSWERS = {
   blogpost: "The draft is on LixBlogs. Only you can see it.",
   publish: "The post step is finished.",
   remember: "I will use metric units from now on.",
+  schedule: "Your task is on the Tasks page.",
 };
 const PLAIN =
   "Here is a short answer.\n\n## Example\n\n1. Read the file\n2. Count the words\n\n```python\nfrom pathlib import Path\n\nprint(len(Path('notes.txt').read_text().split()))\n```\n\nThis prints **one number**.";

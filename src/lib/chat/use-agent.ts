@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type AgentEvent, type AssetRef, applyEvent, type Part } from "@/lib/agent/events";
-import { api, failure, message } from "@/lib/client";
+import { ApiError, api, failure, message } from "@/lib/client";
 import type { Effort, Focus, PackId } from "@/lib/models/packs";
 import type { Conversation, MessageView } from "./db";
+import { onNews, tellTabs } from "./news";
 
 export interface SendOptions {
   text: string;
   attachments?: AssetRef[];
+  /** Attachments uploaded in the message box, not taken from the library. */
+  uploads?: string[];
   pack: PackId;
   model?: string;
   effort?: Effort;
@@ -18,8 +21,21 @@ export interface SendOptions {
   regenerate?: boolean;
 }
 
-/** Reads the newline-delimited events of one turn. */
-async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AgentEvent> {
+export interface Origin {
+  id: string;
+  /** Null when the first chat was deleted. */
+  title: string | null;
+}
+
+interface Loaded {
+  chat: Conversation;
+  messages: MessageView[];
+  run: string | null;
+  origin: Origin | null;
+}
+
+/** Reads the newline-delimited events of one turn, as many at a time as arrive together. */
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AgentEvent[]> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -28,63 +44,210 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Age
     buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
-    for (const line of lines) if (line.trim()) yield JSON.parse(line) as AgentEvent;
+    const events = lines.filter((line) => line.trim()).map((line) => JSON.parse(line) as AgentEvent);
+    if (events.length) yield events;
     if (done) return;
   }
 }
 
-export function useAgent(initialId?: string) {
+const draftOf = (role: "user" | "assistant", parts: Part[] = []): MessageView => ({
+  id: `${role}-${Date.now()}`,
+  role,
+  parts,
+  model: null,
+  status: "complete",
+  rating: null,
+  createdAt: Date.now(),
+});
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** How often a lost connection is tried again before giving up. */
+const RETRIES = 8;
+
+/**
+ * One chat on the page. A turn runs on the server by itself: this only reads it,
+ * so the page can be closed, reloaded or opened twice while an answer is written.
+ */
+export function useAgent(initialId?: string, temporary = false) {
   const [chat, setChat] = useState<Conversation | null>(null);
+  const [origin, setOrigin] = useState<Origin | null>(null);
   const [messages, setMessages] = useState<MessageView[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "running">(initialId ? "loading" : "idle");
   const [progress, setProgress] = useState("");
   const [error, setError] = useState<{ message: string; code: string } | null>(null);
-  const abort = useRef<AbortController | null>(null);
   const chatId = useRef(initialId);
+  /** Ends reading when the page is left. The turn goes on. */
+  const reading = useRef<AbortController | null>(null);
+  const run = useRef<string | null>(null);
+  const stopping = useRef(false);
 
+  /** Shows the saved chat and returns the turn that is running in it, if any. */
   const load = useCallback(async (id: string) => {
-    const data = await api<{ chat: Conversation; messages: MessageView[] }>(`/api/chats/${id}`);
+    const data = await api<Loaded>(`/api/chats/${id}`);
     setChat(data.chat);
+    setOrigin(data.origin);
     setMessages(data.messages);
+    return data.run;
   }, []);
+
+  /** Reads a turn into the draft until its last event, joining again when the connection drops. */
+  const follow = useCallback(
+    async (draft: string, signal: AbortSignal, first?: ReadableStream<Uint8Array>) => {
+      let seen = 0;
+      let body: ReadableStream<Uint8Array> | null = first ?? null;
+      for (let tries = 0; tries <= RETRIES; ) {
+        try {
+          if (!body) {
+            const response = await fetch(`/api/runs/${run.current}/events?from=${seen}`, { signal });
+            // It has ended and the answer is saved.
+            if (response.status === 410 || response.status === 404) return;
+            if (!response.ok || !response.body) throw await failure(response);
+            body = response.body;
+          }
+          for await (const events of readEvents(body)) {
+            seen += events.length;
+            tries = 0;
+            setMessages((current) =>
+              current.map((m) => (m.id === draft ? { ...m, parts: events.reduce(applyEvent, m.parts) } : m)),
+            );
+            for (const event of events) {
+              if (event.type === "started") {
+                run.current = event.run_id;
+                setMessages((current) => current.map((m) => (m.id === draft ? { ...m, model: event.model } : m)));
+                if (!chatId.current) {
+                  chatId.current = event.conversation_id;
+                  // Changes the address without remounting the page mid-stream. A temporary chat has no address.
+                  if (!temporary) window.history.replaceState(null, "", `/chat/${event.conversation_id}`);
+                }
+                if (stopping.current) void api(`/api/runs/${event.run_id}/stop`, { method: "POST" }).catch(() => {});
+                window.dispatchEvent(new Event("chats-changed"));
+                if (!temporary) tellTabs({ type: "started", chat: event.conversation_id });
+              } else if (event.type === "progress") setProgress(event.label);
+              else if (event.type === "text") setProgress("");
+              else if (event.type === "failed") setError({ message: event.reason, code: event.code });
+              else if (event.type === "result") return;
+            }
+          }
+        } catch (reason) {
+          if (signal.aborted) return;
+          if (reason instanceof ApiError && reason.status < 500) throw reason;
+        }
+        if (signal.aborted) return;
+        if (!run.current) break;
+        body = null;
+        await pause(Math.min(8000, 400 * 2 ** tries++));
+      }
+      throw new ApiError(
+        0,
+        "The connection was lost. The answer goes on without it: reload the page to see it.",
+        "lost",
+      );
+    },
+    [temporary],
+  );
+
+  /** Runs `work` as the turn being shown, then shows what was saved. */
+  const watch = useCallback(
+    async (draft: string, work: (signal: AbortSignal) => Promise<void>) => {
+      const controller = new AbortController();
+      reading.current = controller;
+      stopping.current = false;
+      setStatus("running");
+      setProgress("");
+      let next: string | null = null;
+      try {
+        await work(controller.signal);
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          setError({ message: message(reason), code: (reason as { code?: string }).code ?? "error" });
+        }
+      }
+      if (controller.signal.aborted) return;
+      // Saved ids replace the draft ones, so editing and rating work next.
+      if (chatId.current) {
+        next = await load(chatId.current).catch(() => null);
+        window.dispatchEvent(new Event("chats-changed"));
+        if (!temporary) tellTabs({ type: "ended", chat: chatId.current });
+      } else setMessages((current) => current.filter((m) => m.id !== draft));
+      const ended = run.current;
+      run.current = null;
+      setStatus("idle");
+      setProgress("");
+      return next && next !== ended ? next : null;
+    },
+    [load, temporary],
+  );
+
+  const join = useCallback(
+    async (runId: string | null) => {
+      for (let id = runId; id; ) {
+        const draft = draftOf("assistant");
+        run.current = id;
+        setMessages((current) => [...current, draft]);
+        id = (await watch(draft.id, (signal) => follow(draft.id, signal))) ?? null;
+      }
+    },
+    [watch, follow],
+  );
 
   useEffect(() => {
     if (!initialId) return;
+    let left = false;
     load(initialId)
-      .catch((reason) => setError({ message: message(reason), code: "load" }))
-      .finally(() => setStatus("idle"));
-  }, [initialId, load]);
+      .then((running) => {
+        if (left) return;
+        setStatus("idle");
+        // The sidebar's mark for a new answer goes away.
+        window.dispatchEvent(new Event("chats-changed"));
+        return join(running);
+      })
+      .catch((reason) => {
+        if (left) return;
+        setStatus("idle");
+        setError({ message: message(reason), code: "load" });
+      });
+    return () => {
+      left = true;
+    };
+  }, [initialId, load, join]);
 
-  // Leaving the page stops the turn; the server saves what it had.
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => reading.current?.abort(), []);
+
+  // Follows a turn that another tab or device started in this chat.
+  const idle = useRef(true);
+  idle.current = status === "idle";
+  const updated = useRef(0);
+  updated.current = chat?.updated_at ?? 0;
+  useEffect(() => {
+    if (temporary) return;
+    const look = async () => {
+      const id = chatId.current;
+      if (!id || !idle.current || document.visibilityState === "hidden") return;
+      const data = await api<Loaded>(`/api/chats/${id}`).catch(() => null);
+      if (!data || !idle.current || chatId.current !== id) return;
+      if (!data.run && data.chat.updated_at === updated.current) return;
+      setChat(data.chat);
+      setMessages(data.messages);
+      await join(data.run);
+    };
+    const off = onNews((news) => {
+      if (news.chat === chatId.current) void look();
+    });
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      off();
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [join, temporary]);
 
   const send = useCallback(
     async (options: SendOptions) => {
-      const controller = new AbortController();
-      abort.current = controller;
-      setStatus("running");
       setError(null);
-      setProgress("");
-
-      const now = Date.now();
-      const draft: MessageView = {
-        id: `draft-${now}`,
-        role: "assistant",
-        parts: [],
-        model: null,
-        status: "complete",
-        rating: null,
-        createdAt: now,
-      };
-      const asked: MessageView = {
-        ...draft,
-        id: `asked-${now}`,
-        role: "user",
-        parts: [
-          ...(options.attachments ?? []).map((asset): Part => ({ type: "asset", asset })),
-          ...(options.text ? [{ type: "text", text: options.text } as Part] : []),
-        ],
-      };
+      const draft = draftOf("assistant");
+      const asked = draftOf("user", [
+        ...(options.attachments ?? []).map((asset): Part => ({ type: "asset", asset })),
+        ...(options.text ? [{ type: "text", text: options.text } as Part] : []),
+      ]);
       setMessages((current) => {
         if (options.regenerate) {
           const lastUser = current.map((m) => m.role).lastIndexOf("user");
@@ -93,14 +256,11 @@ export function useAgent(initialId?: string) {
         const cut = options.editMessageId ? current.findIndex((m) => m.id === options.editMessageId) : -1;
         return [...(cut === -1 ? current : current.slice(0, cut)), asked, draft];
       });
-      const patch = (change: (m: MessageView) => MessageView) =>
-        setMessages((current) => current.map((m) => (m.id === draft.id ? change(m) : m)));
-
-      try {
+      const next = await watch(draft.id, async (signal) => {
         const response = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
+          signal,
           body: JSON.stringify({
             text: options.text,
             pack: options.pack,
@@ -108,56 +268,49 @@ export function useAgent(initialId?: string) {
             effort: options.effort,
             focus: options.focus,
             attachments: options.attachments?.map((a) => a.id),
+            uploads: temporary ? options.uploads : undefined,
+            temporary: temporary && !chatId.current ? true : undefined,
             conversation_id: chatId.current,
             project_id: chatId.current ? undefined : options.projectId,
             edit_message_id: options.editMessageId,
             regenerate: options.regenerate,
+            time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           }),
         });
         if (!response.ok || !response.body) throw await failure(response);
-        for await (const event of readEvents(response.body)) {
-          if (event.type === "started") {
-            const isNew = !chatId.current;
-            chatId.current = event.conversation_id;
-            // Changes the address without remounting the page mid-stream.
-            if (isNew) window.history.replaceState(null, "", `/chat/${event.conversation_id}`);
-            patch((m) => ({ ...m, model: event.model }));
-          } else if (event.type === "progress") setProgress(event.label);
-          else if (event.type === "failed") setError({ message: event.reason, code: event.code });
-          else patch((m) => ({ ...m, parts: applyEvent(m.parts, event) }));
-          if (event.type === "text") setProgress("");
-        }
-      } catch (reason) {
-        if (!controller.signal.aborted) {
-          setError({ message: message(reason), code: (reason as { code?: string }).code ?? "error" });
-        }
-      } finally {
-        // Saved ids replace the draft ones, so editing and rating work next.
-        if (chatId.current) {
-          if (controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, 600));
-          await load(chatId.current).catch(() => {});
-          window.dispatchEvent(new Event("chats-changed"));
-        } else {
-          setMessages((current) => current.filter((m) => m.id !== draft.id));
-        }
-        setStatus("idle");
-        setProgress("");
-      }
+        await follow(draft.id, signal, response.body);
+      });
+      // The chat was busy with a turn from another tab.
+      await join(next ?? null);
     },
-    [load],
+    [watch, follow, join, temporary],
   );
 
   /** Shows a chat that changed on the server, such as after a voice call. */
   const open = useCallback(
     async (id: string) => {
-      if (chatId.current !== id) window.history.replaceState(null, "", `/chat/${id}`);
+      if (chatId.current !== id && !temporary) window.history.replaceState(null, "", `/chat/${id}`);
       chatId.current = id;
       await load(id).catch((reason) => setError({ message: message(reason), code: "error" }));
       window.dispatchEvent(new Event("chats-changed"));
     },
-    [load],
+    [load, temporary],
   );
 
-  const stop = useCallback(() => abort.current?.abort(), []);
-  return { chat, setChat, messages, setMessages, status, progress, error, setError, send, open, stop, chatId };
+  /** Moves to another version of a message, with the replies that followed it. */
+  const showVersion = useCallback(async (messageId: string) => {
+    const data = await api<{ messages: MessageView[] }>(`/api/chats/${chatId.current}/version`, {
+      body: { message_id: messageId },
+    });
+    setError(null);
+    setMessages(data.messages);
+  }, []);
+
+  /** Asks the server to stop. What was written is kept, and arrives as the end of the turn. */
+  const stop = useCallback(async () => {
+    stopping.current = true;
+    if (run.current) await api(`/api/runs/${run.current}/stop`, { method: "POST" });
+  }, []);
+
+  return { chat, origin, setChat, messages, status, progress, error, send, open, stop, showVersion, chatId };
 }

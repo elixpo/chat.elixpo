@@ -24,6 +24,8 @@ export interface AssetRow {
   params: string | null;
   text_content: string | null;
   created_at: number;
+  /** Belongs to a temporary chat and is deleted with it. */
+  temporary: number;
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -109,7 +111,16 @@ export async function saveAsset(input: {
     params: input.params ? JSON.stringify(input.params) : null,
     text_content: input.textContent ?? null,
     created_at: Date.now(),
+    temporary: 0,
   };
+  if (input.conversationId) {
+    const chat = await (await getDb())
+      .prepare("SELECT temporary FROM conversations WHERE id = ?")
+      .bind(input.conversationId)
+      .first<{ temporary: number }>();
+    if (!chat) throw new HttpError(404, "That chat does not exist.", "not_found");
+    row.temporary = chat.temporary;
+  }
   if (kind === "file") row.size = new TextEncoder().encode(row.text_content ?? "").byteLength;
   else {
     const { storage, account } = input.target ?? (await storageTarget(input.userId));
@@ -131,8 +142,8 @@ export async function saveAsset(input: {
   await (await getDb())
     .prepare(
       `INSERT INTO assets (id, user_id, conversation_id, project_id, kind, origin, name, mime, size, storage,
-         cloud_name, storage_key, prompt, model, params, text_content, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         cloud_name, storage_key, prompt, model, params, text_content, created_at, temporary)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(...Object.values(row))
     .run();

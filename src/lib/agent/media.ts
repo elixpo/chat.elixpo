@@ -16,6 +16,8 @@ export interface MediaContext {
   projectId?: string | null;
   runId?: string;
   signal?: AbortSignal;
+  /** Credits left under the limit of a scheduled task. */
+  creditsLeft?: () => number;
 }
 
 export const ASPECTS = {
@@ -56,7 +58,11 @@ async function make(
   const candidates = route.filter((m) => job.accepts(m) && priced(m));
   if (!candidates.length) throw new HttpError(503, "No model is available for this right now.");
   // Hold the dearest candidate's price, since a fallback may be the one that runs.
-  await requireCredits(ctx.userId, ctx.plan, Math.max(...candidates.map((m) => creditsFor(m, job.usage))));
+  const needed = Math.max(...candidates.map((m) => creditsFor(m, job.usage)));
+  await requireCredits(ctx.userId, ctx.plan, needed);
+  if (ctx.creditsLeft && ctx.creditsLeft() < needed) {
+    throw new HttpError(402, "This would go over the credit limit of the task.", "task_limit");
+  }
   // Checked first, so a broken storage connection fails before any credits are spent.
   const target = await storageTarget(ctx.userId);
   const { model, value } = await withFallback(candidates, job.run);
