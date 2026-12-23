@@ -200,7 +200,11 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
       .run();
     const newTitle = title ? await title : undefined;
     if (newTitle) {
-      await db.prepare("UPDATE conversations SET title = ? WHERE id = ?").bind(newTitle, conversation.id).run();
+      await db
+        // A name the person gave the chat meanwhile is kept.
+        .prepare("UPDATE conversations SET title = ? WHERE id = ? AND title = ?")
+        .bind(newTitle, conversation.id, conversation.title)
+        .run();
     }
     emit({ type: "usage", input_tokens: totals.inputTokens, output_tokens: totals.outputTokens, credits });
     if (failure) emit({ type: "failed", ...failure });

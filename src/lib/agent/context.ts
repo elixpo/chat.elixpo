@@ -7,7 +7,8 @@ import type { ChatMessage, ContentPart } from "./pollinations";
 
 /** About 64k tokens, the context budget Crumb uses, at four characters a token. */
 const MAX_CONTEXT_CHARS = 64_000 * 4;
-const MAX_FILE_CHARS = 40_000;
+const MAX_FILE_CHARS = 120_000;
+const MAX_PROJECT_FILE_CHARS = 40_000;
 const MAX_IMAGES = 6;
 
 export function systemPrompt(input: {
@@ -54,9 +55,9 @@ export function systemPrompt(input: {
       `What the user asked you to remember:\n${input.memories.map((m) => `- ${m}`).join("\n")}\nUse these only when they are relevant.`,
     );
   }
-  let budget = MAX_FILE_CHARS * 2;
+  let budget = MAX_PROJECT_FILE_CHARS * 2;
   for (const file of input.projectFiles) {
-    const body = (file.text_content ?? "").slice(0, Math.min(budget, MAX_FILE_CHARS));
+    const body = (file.text_content ?? "").slice(0, Math.min(budget, MAX_PROJECT_FILE_CHARS));
     if (!body) continue;
     budget -= body.length;
     sections.push(`Project file "${file.name}":\n${body}`);
@@ -109,7 +110,9 @@ export async function buildHistory(
           }
         } else {
           const text = asset.text_content?.slice(0, MAX_FILE_CHARS);
+          const cut = (asset.text_content?.length ?? 0) > MAX_FILE_CHARS;
           body += `\n\n[Attached file "${asset.name}"]\n${text || "(No text could be read from this file.)"}`;
+          if (cut) body += `\n[Only the first ${MAX_FILE_CHARS} characters fit. Tell the user the rest was not read.]`;
         }
       }
     } else {
