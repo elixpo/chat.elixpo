@@ -9,7 +9,7 @@ A person can publish one version of an artifact at its own address. The code is 
 - Artifacts of a temporary chat cannot be published. A copy made by branching a chat is not public.
 - Pages ask search engines to stay away until the owner turns listing on.
 - Views are a plain number. No address, cookie or visitor id is stored.
-- A picture in a published document shows only if visitors may open its file.
+- A generated picture in a published document opens for visitors while the document is public. An uploaded one does not.
 
 ## Where code runs
 

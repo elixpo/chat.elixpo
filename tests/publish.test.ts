@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { PUT as publish, GET as state, DELETE as unpublish } from "@/app/api/artifacts/[id]/publish/route";
 import { POST as restore, GET as versions } from "@/app/api/artifacts/[id]/versions/route";
+import { GET as readFile } from "@/app/api/assets/[id]/route";
 import { POST as moderate } from "@/app/api/moderation/published/[slug]/route";
 import { GET as reports } from "@/app/api/moderation/reports/route";
 import { POST as copy } from "@/app/api/published/[slug]/copy/route";
@@ -330,4 +331,29 @@ test("a branch copies the versions it had, is not public, and is separate from t
   await removeChat("u1", chatId);
   expect((await visit(`/${slug}`)).status).toBe(404);
   expect(await getArtifact("u1", copied.id)).toMatchObject({ version: 2 });
+});
+
+test("a picture opens for visitors only while a published document shows it", async () => {
+  const add = (id: string, origin: string) =>
+    world.sql
+      .prepare(
+        `INSERT INTO assets (id, user_id, kind, origin, name, mime, size, storage_key, created_at)
+         VALUES (?, 'u1', 'image', ?, 'a.png', 'image/png', 1, 'k', 0)`,
+      )
+      .run(id, origin);
+  add("shown", "generated");
+  add("other", "generated");
+  add("uploaded", "upload");
+  const open = async (id: string) =>
+    ((await (await readFile(new Request("https://chat.test/x"), at({ id }))).json()) as any).error.message;
+  const hidden = "That file does not exist.";
+  const { id } = await make("markdown", "![a](/api/assets/shown) ![b](/api/assets/uploaded)");
+  expect(await open("shown")).toBe(hidden);
+  await put(id);
+  // Storage is not set up here, so getting past the access check ends in another error.
+  expect(await open("shown")).not.toBe(hidden);
+  expect(await open("other")).toBe(hidden);
+  expect(await open("uploaded")).toBe(hidden);
+  await unpublish(request("DELETE"), at({ id }));
+  expect(await open("shown")).toBe(hidden);
 });
