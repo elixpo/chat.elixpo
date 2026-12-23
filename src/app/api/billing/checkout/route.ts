@@ -1,4 +1,4 @@
-import { isPlanId } from "@/lib/billing/plans";
+import { creditPack, isPlanId } from "@/lib/billing/plans";
 import { getEnv } from "@/lib/server/env";
 import { HttpError, json, rateLimit, readJson, withUser } from "@/lib/server/http";
 
@@ -6,20 +6,24 @@ import { HttpError, json, rateLimit, readJson, withUser } from "@/lib/server/htt
 export const POST = withUser(async (request, user) => {
   await rateLimit(`checkout:${user.id}`, 10, 300);
   const body = await readJson(request);
-  if (!isPlanId(body.tier) || body.tier === "free") throw new HttpError(400, "Choose a plan.", "bad_request");
+  const pack = creditPack(body.tier);
+  if (!pack && (!isPlanId(body.tier) || body.tier === "free")) {
+    throw new HttpError(400, "Choose a plan or a credit pack.", "bad_request");
+  }
   const env = await getEnv();
-  if (!env.ELIXPO_PAY_API_KEY) {
+  const key = pack ? env.ELIXPO_PAY_CREDITS_API_KEY : env.ELIXPO_PAY_API_KEY;
+  if (!key) {
     throw new HttpError(503, "Payments are not switched on yet.", "not_configured");
   }
   const response = await fetch(`${env.ELIXPO_PAY_BASE_URL || "https://payouts.elixpo.com"}/v1/checkout/sessions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.ELIXPO_PAY_API_KEY}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({
       tier: body.tier,
       currency: body.currency === "USD" ? "USD" : "INR",
-      interval: body.interval === "year" ? "year" : "month",
+      interval: pack || body.interval === "year" ? "year" : "month",
       customer: { uid: user.id, email: user.email, name: user.displayName },
-      success_url: `${env.APP_URL || new URL(request.url).origin}/settings?upgraded=1`,
+      success_url: `${env.APP_URL || new URL(request.url).origin}/settings?${pack ? "credited" : "upgraded"}=1`,
     }),
   });
   if (!response.ok) {

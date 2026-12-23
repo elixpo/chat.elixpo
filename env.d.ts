@@ -13,6 +13,8 @@ interface CloudflareEnv {
   ELIXPO_PAY_API_KEY?: string;
   ELIXPO_PAY_BASE_URL?: string;
   ELIXPO_PAY_WEBHOOK_SECRET?: string;
+  ELIXPO_PAY_CREDITS_API_KEY?: string;
+  ELIXPO_PAY_CREDITS_WEBHOOK_SECRET?: string;
   MAILS_SIGNING_SECRET?: string;
   MAILS_WELCOME_URL?: string;
   CRON_SECRET?: string;
