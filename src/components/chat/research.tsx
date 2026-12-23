@@ -16,7 +16,8 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** A research plan to read, change and start. Starting is the first thing that costs more than a credit or two. */
 export function PlanCard({ plan, onStart }: { plan: ResearchPlan; onStart?: (start: ResearchStart) => void }) {
-  const [state, setState] = useState(plan.state);
+  const [cancelled, setCancelled] = useState(false);
+  const [started, setStarted] = useState(false);
   const [questions, setQuestions] = useState(plan.questions);
   const [editing, setEditing] = useState(false);
   const [answer, setAnswer] = useState("");
@@ -25,6 +26,8 @@ export function PlanCard({ plan, onStart }: { plan: ResearchPlan; onStart?: (sta
   const kept = questions.map((q) => q.trim()).filter(Boolean);
   const credits = plan.cost.base + plan.cost.perQuestion * kept.length;
   const most = Math.ceil(credits * (1 + plan.margin));
+  // A start that the server refuses leaves the plan waiting, with the edits still in place.
+  const state = cancelled ? "cancelled" : started && !onStart ? "started" : plan.state;
   const waiting = state === "waiting";
   const canAct = waiting && Boolean(onStart);
 
@@ -32,7 +35,7 @@ export function PlanCard({ plan, onStart }: { plan: ResearchPlan; onStart?: (sta
     setBusy(true);
     try {
       await api(`/api/research/${plan.id}`, { method: "DELETE" });
-      setState("cancelled");
+      setCancelled(true);
       setEditing(false);
     } catch (error) {
       toast.error(message(error));
@@ -125,7 +128,7 @@ export function PlanCard({ plan, onStart }: { plan: ResearchPlan; onStart?: (sta
               onClick={() => {
                 setQuestions(kept);
                 setEditing(false);
-                setState("started");
+                setStarted(true);
                 onStart?.({ id: plan.id, questions: kept, answer: answer.trim() });
               }}
             >
@@ -159,7 +162,9 @@ export function ResearchSteps({ steps, live }: { steps: ToolPart[]; live: boolea
     <details className="steps research-steps" open={live || undefined}>
       <summary>
         {live ? <LoaderCircle className="spin" size={16} /> : <ListChecks size={16} />}
-        <span style={{ flex: 1 }}>{live ? "Researching" : `Research, ${count(done, "step")}`}</span>
+        <span style={{ flex: 1 }}>
+          {live ? "Researching" : done ? `Research, ${count(done, "step")}` : "Research, not finished"}
+        </span>
       </summary>
       <ol>
         {steps.map((step) => {
