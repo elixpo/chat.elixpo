@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-export { expect, test };
+export { expect, type Page, test };
 
 /** Saves a picture for review when SHOTS names a folder. */
 export async function shot(page: Page, name: string) {

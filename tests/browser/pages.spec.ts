@@ -14,6 +14,7 @@ const PAGES = [
   "/studio",
   "/library",
   "/projects",
+  "/code",
   "/tasks",
   "/settings",
 ];
