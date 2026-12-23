@@ -1,3 +1,5 @@
+import { DOCUMENT_LIMITS, DOCUMENT_TYPES, DocumentError } from "@/lib/documents/shared";
+import { sniffDocument } from "@/lib/documents/zip";
 import { HttpError } from "./http";
 
 const MB = 1024 * 1024;
@@ -26,6 +28,14 @@ export function checkUpload(name: string, declared: string, bytes: Uint8Array): 
             : null;
   if (image) return { mime: image, textContent: limit(bytes, LIMITS.image, null) };
 
+  let type: ReturnType<typeof sniffDocument>;
+  try {
+    type = sniffDocument(bytes);
+  } catch (error) {
+    throw error instanceof DocumentError ? new HttpError(415, error.message, "bad_file") : error;
+  }
+  if (type) return { mime: DOCUMENT_TYPES[type], textContent: limit(bytes, DOCUMENT_LIMITS.bytes, null) };
+
   const base = declared.split(";")[0].toLowerCase();
   const audio =
     head.startsWith("ID3") ||
@@ -48,7 +58,11 @@ export function checkUpload(name: string, declared: string, bytes: Uint8Array): 
     // Stored as plain text whatever it claims to be, so it can never run as a page.
     return { mime: "text/plain", textContent: limit(bytes, LIMITS.text, content) };
   }
-  throw new HttpError(415, "Attach an image, an audio recording, or a text or code file.", "bad_file");
+  throw new HttpError(
+    415,
+    "Attach a PDF, a Word, Excel or PowerPoint file, an image, a recording, or a text or code file.",
+    "bad_file",
+  );
 }
 
 function limit<T>(bytes: Uint8Array, max: number, value: T): T {

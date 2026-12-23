@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import type { AssetRef } from "@/lib/agent/events";
 import type { Media } from "@/lib/agent/pollinations";
+import { documentType } from "@/lib/documents/shared";
 import { type CloudAccount, destroy, download, platformAccount, type ResourceType, upload } from "./cloudinary";
 import { connectedAccount } from "./cloudinary-connection";
 import { getDb } from "./env";
@@ -60,7 +61,8 @@ export const assetRef = (row: AssetRow): AssetRef => ({
   ...(row.prompt ? { prompt: row.prompt } : {}),
 });
 
-const resourceType = (kind: AssetRef["kind"]): ResourceType => (kind === "image" ? "image" : "video");
+const resourceType = (kind: AssetRef["kind"]): ResourceType =>
+  kind === "image" ? "image" : kind === "file" ? "raw" : "video";
 
 export interface StorageTarget {
   storage: "platform" | "personal";
@@ -110,7 +112,8 @@ export async function saveAsset(input: {
     text_content: input.textContent ?? null,
     created_at: Date.now(),
   };
-  if (kind === "file") row.size = new TextEncoder().encode(row.text_content ?? "").byteLength;
+  // Text lives in the row itself. A PDF or Office file keeps its original beside the text read from it.
+  if (kind === "file" && !documentType(mime)) row.size = new TextEncoder().encode(row.text_content ?? "").byteLength;
   else {
     const { storage, account } = input.target ?? (await storageTarget(input.userId));
     const folder = storage === "personal" ? "elixpo-chat" : userFolder(input.userId);
