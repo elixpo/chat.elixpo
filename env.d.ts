@@ -2,6 +2,8 @@ interface CloudflareEnv {
   DB: D1Database;
   KV: KVNamespace;
   ASSETS: Fetcher;
+  /** Running turns. Only bound where worker/index.ts is the entry. */
+  TURNS?: DurableObjectNamespace;
   APP_URL?: string;
   CORS_ORIGIN?: string;
   POLLINATIONS_API_KEY?: string;
