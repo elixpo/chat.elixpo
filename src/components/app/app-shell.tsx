@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   Smile,
+  SquareTerminal,
   Trash2,
   WandSparkles,
 } from "lucide-react";
@@ -52,6 +53,8 @@ export interface Account {
 const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext);
 
+/** Shown when code sessions are switched on. */
+const CODE = { href: "/code", label: "Code", icon: SquareTerminal };
 const NAV = [
   { href: "/studio", label: "Studio", icon: WandSparkles },
   { href: "/library", label: "Library", icon: Images },
@@ -282,7 +285,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Search size={18} /> <span>Search</span>
               <kbd>Ctrl K</kbd>
             </button>
-            {NAV.map(({ href, label, icon: Icon }) => (
+            {[...(account?.code ? [CODE] : []), ...NAV].map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 className="side-link"
