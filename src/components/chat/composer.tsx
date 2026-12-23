@@ -29,6 +29,9 @@ import { FOCUSES, type Focus } from "@/lib/models/packs";
 import { assetUrl } from "./asset";
 import { LibraryPicker } from "./library-picker";
 import { type ModelChoice, ModelPicker } from "./model-picker";
+import { uploadFile } from "./upload";
+
+export { uploadFile };
 
 const FOCUS_MENU: Record<Focus, { icon: typeof Globe; note: string }> = {
   research: { icon: Globe, note: "Several searches, with sources" },
@@ -45,13 +48,6 @@ const isLong = (text: string) => text.length > LONG_PASTE.characters || text.spl
 
 /** Leaves a file for the next message box that opens. Library uses it for "Use in chat". */
 export const carryToChat = (asset: AssetRef) => sessionStorage.setItem("attach", JSON.stringify(asset));
-
-export async function uploadFile(file: File, projectId?: string): Promise<AssetRef> {
-  const form = new FormData();
-  form.set("file", file);
-  if (projectId) form.set("project_id", projectId);
-  return (await api<{ asset: AssetRef }>("/api/assets", { body: form })).asset;
-}
 
 export function Composer({
   running,
@@ -79,6 +75,8 @@ export function Composer({
   const [focus, setFocus] = useState<Focus | null>(null);
   const [library, setLibrary] = useState(false);
   const [uploading, setUploading] = useState(0);
+  /** What is happening to each file that is still being read, by name. */
+  const [steps, setSteps] = useState<Record<string, string>>({});
   const [drag, setDrag] = useState(false);
   const [recording, setRecording] = useState<"off" | "on" | "busy">("off");
   const area = useRef<HTMLTextAreaElement>(null);
@@ -115,12 +113,15 @@ export function Composer({
     await Promise.all(
       chosen.map(async (file) => {
         try {
-          const asset = await uploadFile(file);
+          const asset = await uploadFile(file, undefined, (label) =>
+            setSteps((all) => ({ ...all, [file.name]: label })),
+          );
           setFiles((current) => [...current, asset]);
         } catch (error) {
           toast.error(`${file.name}: ${message(error)}`);
         } finally {
           setUploading((n) => n - 1);
+          setSteps(({ [file.name]: _, ...rest }) => rest);
         }
       }),
     );
@@ -234,7 +235,16 @@ export function Composer({
                 </button>
               </span>
             ))}
-            {uploading > 0 && (
+            {Object.entries(steps).map(([name, label]) => (
+              <span className="attachment attachment-step" key={name} role="status">
+                <LoaderCircle className="spin" size={16} />
+                <span>
+                  {name}
+                  <small>{label}</small>
+                </span>
+              </span>
+            ))}
+            {uploading > Object.keys(steps).length && (
               <span className="attachment" role="status">
                 <LoaderCircle className="spin" size={16} /> <span>Uploading</span>
               </span>
@@ -273,7 +283,7 @@ export function Composer({
             <Menu className="icon-btn" label="Add" trigger={<Plus size={20} />}>
               <MenuItem
                 icon={<Paperclip size={17} />}
-                note="Pictures, recordings, text and code"
+                note="PDF, Word, Excel, PowerPoint, pictures, sound, text"
                 onSelect={() => picker.current?.click()}
               >
                 Files from this device
