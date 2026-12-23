@@ -3,7 +3,6 @@ import type { ResearchPlan } from "@/lib/agent/events";
 import { type ChatMessage, complete, withFallback } from "@/lib/agent/pollinations";
 import type { Plan } from "@/lib/billing/plans";
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
-import { getMessages, parseParts } from "@/lib/chat/db";
 import type { CatalogModel } from "@/lib/models/catalog";
 import type { PackId } from "@/lib/models/packs";
 import { modelsForPack, modelsForTask } from "@/lib/models/registry";
@@ -11,6 +10,7 @@ import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { mostFor, replyJson } from "./budget";
 import { CHECK, GAPS, PAGE_CHARS, READ, SEARCH, WRITE } from "./run";
+import { changeCard } from "./settle";
 
 /** How far a run may pass the number on the card. Stated there too. */
 export const MARGIN = 0.1;
@@ -145,88 +145,91 @@ export async function makePlan(input: {
   return plan;
 }
 
-/** Changes the card inside the saved message, so a reload shows what became of it. */
-async function changeCard(conversationId: string, id: string, change: Partial<ResearchPlan>) {
-  const db = await getDb();
-  for (const row of await getMessages(conversationId)) {
-    if (!row.parts?.includes(id)) continue;
-    const parts = parseParts(row).map((part) =>
-      part.type === "plan" && part.plan.id === id ? { ...part, plan: { ...part.plan, ...change } } : part,
-    );
-    await db.prepare("UPDATE messages SET parts = ? WHERE id = ?").bind(JSON.stringify(parts), row.id).run();
-  }
-}
-
 export interface StartRequest {
   id: string;
   questions: unknown;
   answer: string;
 }
 
-export interface StartedRun {
+/** What the turn that does the work has to know. */
+export interface AcceptedRun {
   id: string;
-  title: string;
-  question: string;
   questions: string[];
   answer: string;
   ceiling: number;
+}
+
+export interface StartedRun extends AcceptedRun {
+  title: string;
+  question: string;
   models: ResearchModels;
 }
 
-/** Starts a plan once. The day's count and the start are one statement, so two clicks cannot start two. */
-export async function startPlan(
+interface Choice {
+  plan: Plan;
+  pack: PackId;
+  model?: string;
+}
+
+/**
+ * Gives a plan to one turn. The day's count and the start are one statement, so
+ * two clicks cannot start two. `limit` is a lower ceiling, from a scheduled task.
+ */
+export async function acceptPlan(
   userId: string,
-  conversationId: string,
+  runId: string,
   request: StartRequest,
-  choice: { plan: Plan; pack: PackId; model?: string },
-): Promise<StartedRun> {
+  choice: Choice,
+  limit = Number.POSITIVE_INFINITY,
+): Promise<AcceptedRun> {
   const { plan } = choice;
   const questions = cleanLines(request.questions, plan.research.questions);
   if (!questions.length) throw new HttpError(400, "Keep at least one question.", "bad_request");
   const db = await getDb();
   const row = await db
-    .prepare("SELECT question, title, status FROM research_runs WHERE id = ? AND user_id = ? AND conversation_id = ?")
-    .bind(request.id, userId, conversationId)
-    .first<{ question: string; title: string; status: string }>();
+    .prepare("SELECT status FROM research_runs WHERE id = ? AND user_id = ?")
+    .bind(request.id, userId)
+    .first<{ status: string }>();
   if (!row) throw new HttpError(404, "That plan does not exist.", "not_found");
-  const models = await researchModels(choice.pack, plan, choice.model);
-  const credits = estimate(priceOf(models, plan), questions.length);
-  const ceiling = ceilingOf(credits);
-  await requireCredits(userId, plan, credits);
+  const credits = estimate(priceOf(await researchModels(choice.pack, plan, choice.model), plan), questions.length);
+  const ceiling = Math.min(ceilingOf(credits), limit);
+  await requireCredits(userId, plan, Math.min(credits, ceiling));
   const { meta } = await db
     .prepare(
-      `UPDATE research_runs SET status = 'running', day = ?2, ceiling = ?3
+      `UPDATE research_runs SET status = 'running', day = ?2, ceiling = ?3, run_id = ?6
         WHERE id = ?4 AND user_id = ?1 AND status = 'planned' AND ${USED} < ?5`,
     )
-    .bind(userId, today(), ceiling, request.id, plan.research.perDay)
+    .bind(userId, today(), ceiling, request.id, plan.research.perDay, runId)
     .run();
   if (!meta.changes) {
     throw row.status === "planned" ? usedUp(plan) : new HttpError(409, "This plan was already started.", "started");
   }
   const answer = request.answer.slice(0, 1000);
-  await changeCard(conversationId, request.id, { questions, answer: answer || undefined, state: "started" });
-  return { id: request.id, title: row.title, question: row.question, questions, answer, ceiling, models };
+  await changeCard(db, userId, request.id, { questions, answer: answer || undefined, state: "started" });
+  return { id: request.id, questions, answer, ceiling };
 }
 
-/** Writes down how a run ended. One that produced nothing can be started again and does not count for the day. */
-export async function endRun(conversationId: string, id: string, status: "done" | "stopped" | "failed", spent: number) {
-  const failed = status === "failed";
-  await (await getDb())
-    .prepare(
-      "UPDATE research_runs SET status = ?, spent = spent + ?, day = CASE WHEN ? THEN NULL ELSE day END WHERE id = ?",
-    )
-    .bind(failed ? "planned" : status, spent, failed ? 1 : 0, id)
-    .run();
-  if (failed) await changeCard(conversationId, id, { state: "waiting" });
+/** Adds what was kept with the plan and the models to work with. */
+export async function openRun(userId: string, accepted: AcceptedRun, choice: Choice): Promise<StartedRun> {
+  const row = await (await getDb())
+    .prepare("SELECT question, title FROM research_runs WHERE id = ? AND user_id = ?")
+    .bind(accepted.id, userId)
+    .first<{ question: string; title: string }>();
+  return {
+    ...accepted,
+    // Both are empty when the chat it was planned in is deleted. A branch can still start it.
+    title: row?.title || accepted.questions[0].slice(0, 120),
+    question: row?.question || accepted.questions.join("\n"),
+    models: await researchModels(choice.pack, choice.plan, choice.model),
+  };
 }
 
 export async function cancelPlan(userId: string, id: string) {
-  const row = await (await getDb())
-    .prepare(
-      "UPDATE research_runs SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'planned' RETURNING conversation_id",
-    )
+  const db = await getDb();
+  const { meta } = await db
+    .prepare("UPDATE research_runs SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'planned'")
     .bind(id, userId)
-    .first<{ conversation_id: string }>();
-  if (!row) throw new HttpError(409, "This plan was already started or cancelled.", "started");
-  await changeCard(row.conversation_id, id, { state: "cancelled" });
+    .run();
+  if (!meta.changes) throw new HttpError(409, "This plan was already started or cancelled.", "started");
+  await changeCard(db, userId, id, { state: "cancelled" });
 }

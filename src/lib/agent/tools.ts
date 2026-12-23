@@ -36,6 +36,10 @@ export interface ToolContext extends MediaContext {
   addCredits: (credits: number) => void;
   /** Tools of the apps the person has connected. */
   connected?: Tool[];
+  timeZone?: string;
+  /** A scheduled task: a tool that has to ask is refused. */
+  unattended?: boolean;
+  temporary?: boolean;
 }
 
 type Args = Record<string, unknown>;

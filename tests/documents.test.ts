@@ -10,6 +10,7 @@ import { citeFiles } from "@/components/chat/citations";
 import type { ToolContext } from "@/lib/agent/tools";
 import { PLANS } from "@/lib/billing/plans";
 import { getMessages, messageView } from "@/lib/chat/db";
+import { removeChat } from "@/lib/chat/remove";
 import { readOffice } from "@/lib/documents/office";
 import { openPdf, readPdf } from "@/lib/documents/pdf";
 import { searchDocuments } from "@/lib/documents/search";
@@ -213,6 +214,38 @@ test("a chat answers about a 200 page PDF with the page number", async () => {
   const shown = sent.find((m: any) => m.role === "user").content;
   expect(shown).toContain(`file_id=${asset.id}, 200 pages`);
   expect(shown.length).toBeLessThan(3000);
+});
+
+test("a document of a temporary chat stays in it and is deleted with it", async () => {
+  const asset = await attachHandbook();
+  await indexAll(asset.id);
+  const chatWith = (body: object) =>
+    ask(
+      request("/api/chat", "u1", {
+        method: "POST",
+        body: JSON.stringify({ pack: "balanced", text: "What does the handbook say?", ...body }),
+      }),
+      params(),
+    );
+  const response = await chatWith({ temporary: true, attachments: [asset.id], uploads: [asset.id] });
+  const chat = JSON.parse((await response.text()).split("\n")[0]).conversation_id;
+  await Promise.all(world.waiting);
+  // Another chat gets neither the file nor anything to search.
+  expect((await chatWith({ attachments: [asset.id] })).status).toBe(404);
+  const other = await chatWith({});
+  await other.text();
+  await Promise.all(world.waiting);
+  const sent = mock.requests.filter((r: any) => r.body?.stream).at(-1)?.body;
+  expect(JSON.stringify(sent)).not.toContain(asset.id);
+  expect((sent.tools ?? []).map((t: any) => t.function.name)).not.toContain("search_files");
+  // The follow-up in the same chat still can.
+  expect((await chatWith({ conversation_id: chat, attachments: [asset.id] })).status).toBe(200);
+  await Promise.all(world.waiting);
+
+  await removeChat("u1", chat);
+  for (const table of ["assets", "documents", "document_parts"]) {
+    expect(world.sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, table).toBe(0);
+  }
 });
 
 test("a short file goes in whole, with its places, and needs no search", async () => {

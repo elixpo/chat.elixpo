@@ -18,7 +18,7 @@ export const GET = withUser(async (request, user) => {
   const kind = query.get("kind");
   const { results } = await (await getDb())
     .prepare(
-      `SELECT * FROM assets WHERE user_id = ?1 AND (?2 IS NULL OR kind = ?2)
+      `SELECT * FROM assets WHERE user_id = ?1 AND temporary = 0 AND (?2 IS NULL OR kind = ?2)
          AND (?3 IS NULL OR project_id = ?3) AND (?4 IS NULL OR origin = ?4)
          AND (?5 IS NULL OR instr(lower(name || ' ' || COALESCE(prompt, '')), ?5) > 0)
        ORDER BY ${SORTS[query.get("sort") ?? ""] ?? SORTS.new}, id LIMIT 60 OFFSET ?6`,

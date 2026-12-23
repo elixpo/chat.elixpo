@@ -44,12 +44,17 @@ export async function runTurn(input: {
     outputTokens: 0,
   };
   let candidates = input.models;
+  const creditsLeft = () => context.creditsLeft?.() ?? Number.POSITIVE_INFINITY;
+  let lastCost = 1;
 
   while (true) {
     if (context.signal.aborted) return { ...summary, finish: "cancelled" };
     summary.steps++;
     // The last step gets no tools, so a turn always ends with an answer.
-    const last = summary.steps >= pack.maxSteps || summary.toolCalls >= pack.maxToolCalls;
+    // A task near its credit limit answers while it still can: a step costs about what the one before did.
+    const last =
+      summary.steps >= pack.maxSteps || summary.toolCalls >= pack.maxToolCalls || creditsLeft() <= lastCost * 2;
+    if (creditsLeft() <= 0) return { ...summary, finish: "limit" };
     if (last && summary.toolCalls) {
       summary.finish = "limit";
       messages.push({
@@ -72,15 +77,14 @@ export async function runTurn(input: {
     summary.model = model.id;
     summary.inputTokens += value.usage.inputTokens;
     summary.outputTokens += value.usage.outputTokens;
-    context.addCredits(
-      await recordUsage({
-        userId: context.userId,
-        kind: "text",
-        model,
-        usage: value.usage,
-        runId: context.runId,
-      }),
-    );
+    lastCost = await recordUsage({
+      userId: context.userId,
+      kind: "text",
+      model,
+      usage: value.usage,
+      runId: context.runId,
+    });
+    context.addCredits(lastCost);
 
     if (last || !value.toolCalls.length) return summary;
 
@@ -171,6 +175,10 @@ async function runTool(
   }
   try {
     const ask = await tool.asks?.(args, context);
+    if (ask && context.unattended) {
+      emit({ type: "tool_finished", id: call.id, name, success: false, detail: "Needs your approval" });
+      return "This needs the user's approval and they are not here, so nothing was changed. Go on without it and say so in the result.";
+    }
     if (ask) {
       const answer = await askPerson(name, call.id, ask, context, emit);
       if (answer !== "yes") {

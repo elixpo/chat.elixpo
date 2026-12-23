@@ -22,11 +22,11 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Running code | Yes | Yes | Planned |
 | Connectors and MCP | Yes | Yes | Yes. Remote MCP servers, LixBlogs, LixSketch |
 | Skills | Yes | Yes | Planned |
-| Scheduled tasks | Yes | Yes | Planned |
+| Scheduled tasks | Yes | Yes | Yes |
 | Deep research reports | Yes | Yes | Yes, with a plan first and each citation checked. Public web only |
-| Temporary chats | Yes | Yes | Planned |
-| Branch a chat | Partly | Yes | Planned |
-| Turns that continue after the page closes | Yes | Yes | Planned |
+| Temporary chats | Yes | Yes | Yes |
+| Branch a chat | Partly | Yes | Yes. Edits and new answers keep earlier versions |
+| Turns that continue after the page closes | Yes | Yes | Yes |
 | Browser control | Yes | Yes | Not planned yet |
 
 Each planned row has an issue in this repository.

@@ -12,11 +12,14 @@ import { viewFiles } from "@/lib/documents/store";
 import { documentTools } from "@/lib/documents/tools";
 import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
-import { type StartRequest, startPlan } from "@/lib/research/plan";
+import { type AcceptedRun, acceptPlan, openRun, type StartRequest } from "@/lib/research/plan";
+import { endResearch } from "@/lib/research/settle";
 import { researchTurn } from "@/lib/research/turn";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
+import { settleRun } from "@/lib/tasks/settle";
+import { createTaskTool } from "@/lib/tasks/tool";
 import {
   type Conversation,
   createConversation,
@@ -25,9 +28,12 @@ import {
   requireConversation,
   requireProject,
   saveMessage,
-  truncateFrom,
+  setAside,
 } from "./db";
+import { controllers } from "./live";
+import { type RunRequest, settleParts } from "./lost";
 import { parsePreferences } from "./preferences";
+import { showPath, showUpTo } from "./versions";
 
 export interface TurnRequest {
   conversationId?: string;
@@ -39,12 +45,22 @@ export interface TurnRequest {
   focus?: Focus;
   text: string;
   attachments: string[];
-  /** Replace this user message and everything after it. */
+  /** Write a new version of this user message. The old one and its answers are kept. */
   editMessageId?: string;
-  /** Answer the last user message again. */
+  /** Answer the last user message again. The old answer is kept. */
   regenerate?: boolean;
   /** Starts a research plan that was shown in this chat. */
   research?: StartRequest;
+  /** Start a chat that is deleted when it ends. */
+  temporary?: boolean;
+  /** Attachments uploaded for this message. In a temporary chat they are deleted with it. */
+  uploads?: string[];
+  timeZone?: string;
+  /** Set for scheduled tasks. */
+  runId?: string;
+  title?: string;
+  unattended?: boolean;
+  creditLimit?: number;
 }
 
 export const shorten = (value: string) => {
@@ -75,8 +91,16 @@ export async function writeTitle(userId: string, question: string, signal: Abort
   }
 }
 
-/** Checks the request, saves the user's message and streams the agent's turn. */
-export async function startTurn(user: SessionUser, request: TurnRequest): Promise<Response> {
+/**
+ * Checks the request and saves the user's message. The turn itself is started by
+ * `rooms.ts`, which keeps it going whether or not anyone is watching. `isAlive`
+ * tells a turn that is running from one whose work died.
+ */
+export async function prepareTurn(
+  user: SessionUser,
+  request: TurnRequest,
+  isAlive: (runId: string) => Promise<boolean>,
+): Promise<{ runId: string; conversationId: string }> {
   const pack = PACKS[request.pack];
   const plan = await getPlan(user.id);
   if (!plan.packs.includes(pack.id)) {
@@ -92,45 +116,162 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
   if (!models.length) throw new HttpError(503, "No model in this pack is available right now.");
 
   const attachments = await getAssets(user.id, request.attachments);
+  // What was given to a temporary chat stays in it.
+  if (attachments.some((row) => row.temporary && row.conversation_id !== request.conversationId)) {
+    throw new HttpError(404, "That file does not exist.", "not_found");
+  }
+  if (request.research && !request.conversationId) {
+    throw new HttpError(404, "That plan does not exist.", "not_found");
+  }
   const isNew = !request.conversationId;
   const conversation: Conversation = request.conversationId
     ? await requireConversation(user.id, request.conversationId)
     : await createConversation({
         userId: user.id,
-        title: shorten(request.text || attachments[0]?.name || ""),
+        title: request.title ?? shorten(request.text || attachments[0]?.name || ""),
         model: pack.id,
-        projectId: request.projectId,
+        projectId: request.temporary ? undefined : request.projectId,
+        temporary: request.temporary,
       });
 
   let focus = request.focus;
-  let started: Awaited<ReturnType<typeof startPlan>> | null = null;
-  if (request.research) {
-    started = await startPlan(user.id, conversation.id, request.research, { plan, pack: pack.id, model: choice?.id });
-  } else if (request.regenerate) {
-    const rows = await getMessages(conversation.id);
-    const lastUser = rows.map((row) => row.role).lastIndexOf("user");
-    if (lastUser === -1) throw new HttpError(400, "There is no message to answer again.");
+  if (request.regenerate) {
     // Trying a research plan again makes a new plan, not a plain answer.
-    if (rows.slice(lastUser + 1).some((row) => parseParts(row).some((p) => p.type === "plan"))) focus = "research";
-    if (rows[lastUser + 1]) await truncateFrom(conversation.id, rows[lastUser + 1].id);
-  } else {
-    if (request.editMessageId) await truncateFrom(conversation.id, request.editMessageId);
-    const parts: Part[] = [
-      ...attachments.map((row) => ({ type: "asset" as const, asset: assetRef(row) })),
-      ...(request.text ? [{ type: "text" as const, text: request.text }] : []),
-    ];
-    await saveMessage({ conversationId: conversation.id, role: "user", content: request.text, parts });
+    const shown = await getMessages(conversation.id);
+    const answers = shown.slice(shown.map((row) => row.role).lastIndexOf("user") + 1);
+    if (answers.some((row) => parseParts(row).some((part) => part.type === "plan"))) focus = "research";
   }
 
   const db = await getDb();
-  const runId = nanoid();
-  const controller = new AbortController();
-  await db
+  const runId = request.runId ?? nanoid();
+  const open = () =>
+    db
+      .prepare(
+        `INSERT INTO runs (id, conversation_id, user_id, pack, model, status, started_at)
+         VALUES (?, ?, ?, ?, ?, 'running', ?) ON CONFLICT DO NOTHING`,
+      )
+      .bind(runId, conversation.id, user.id, pack.id, models[0].id, Date.now())
+      .run()
+      .then(({ meta }) => meta.changes > 0);
+  // The index on running turns allows one for each chat.
+  if (!(await open())) {
+    const other = await db
+      .prepare("SELECT id FROM runs WHERE conversation_id = ? AND status = 'running'")
+      .bind(conversation.id)
+      .first<{ id: string }>();
+    if ((other && (await isAlive(other.id))) || !(await open())) {
+      throw new HttpError(409, "This chat is still answering. Wait for it to finish, or stop it.", "running");
+    }
+  }
+
+  try {
+    let questionId: string;
+    let research: AcceptedRun | undefined;
+    if (request.research) {
+      research = await acceptPlan(user.id, runId, request.research, { plan, pack: pack.id, model: choice?.id });
+      // The report follows the plan. The person wrote nothing new.
+      questionId = (await getMessages(conversation.id)).at(-1)?.id ?? "";
+    } else if (request.regenerate) {
+      const last = (await getMessages(conversation.id)).findLast((row) => row.role === "user");
+      if (!last) throw new HttpError(400, "There is no message to answer again.");
+      questionId = last.id;
+      await showUpTo(db, conversation.id, last.id);
+    } else {
+      const parentId = request.editMessageId ? await setAside(conversation.id, request.editMessageId) : undefined;
+      const parts: Part[] = [
+        ...attachments.map((row) => ({ type: "asset" as const, asset: assetRef(row) })),
+        ...(request.text ? [{ type: "text" as const, text: request.text }] : []),
+      ];
+      questionId = await saveMessage({
+        conversationId: conversation.id,
+        role: "user",
+        content: request.text,
+        parts,
+        parentId,
+      });
+    }
+    if (conversation.temporary && request.uploads?.length) {
+      const mine = JSON.stringify(request.uploads.filter((id) => request.attachments.includes(id)));
+      await db
+        .prepare(
+          `UPDATE assets SET temporary = 1, conversation_id = ?1 WHERE user_id = ?2 AND origin = 'upload'
+             AND conversation_id IS NULL AND project_id IS NULL AND id IN (SELECT value FROM json_each(?3))`,
+        )
+        .bind(conversation.id, user.id, mine)
+        .run();
+    }
+    const kept: RunRequest = {
+      answerId: nanoid(),
+      questionId,
+      model: choice?.id,
+      effort: request.effort,
+      focus,
+      research,
+      timeZone: request.timeZone,
+      title: isNew && !request.title && !conversation.temporary,
+      unattended: request.unattended,
+      creditLimit: request.creditLimit,
+    };
+    await db.prepare("UPDATE runs SET request = ? WHERE id = ?").bind(JSON.stringify(kept), runId).run();
+  } catch (error) {
+    await endResearch(db, runId, "failed");
+    await db.prepare("DELETE FROM runs WHERE id = ?").bind(runId).run();
+    throw error;
+  }
+  return { runId, conversationId: conversation.id };
+}
+
+/**
+ * Does the work of a prepared turn and streams its events. A run can be claimed
+ * once, and its id is not given out before that, so the id is all this needs.
+ * Dropping the stream does not stop the turn: its controller does (`controllers`).
+ */
+export async function runPrepared(runId: string): Promise<Response> {
+  const db = await getDb();
+  const { meta } = await db
     .prepare(
-      "INSERT INTO runs (id, conversation_id, user_id, pack, model, status, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?)",
+      `UPDATE runs SET claimed_at = ? WHERE id = ? AND status = 'running' AND claimed_at IS NULL AND request IS NOT NULL`,
     )
-    .bind(runId, conversation.id, user.id, pack.id, models[0].id, Date.now())
+    .bind(Date.now(), runId)
     .run();
+  if (!meta.changes) throw new HttpError(404, "That turn does not exist.", "not_found");
+  const run = (await db
+    .prepare(
+      `SELECT r.conversation_id, r.pack, r.request, m.content AS question,
+              u.id, u.email, u.username, u.display_name, u.avatar_url
+         FROM runs r JOIN users u ON u.id = r.user_id
+         LEFT JOIN messages m ON m.id = json_extract(r.request, '$.questionId') WHERE r.id = ?`,
+    )
+    .bind(runId)
+    .first<{
+      conversation_id: string;
+      pack: PackId;
+      request: string;
+      question: string | null;
+      id: string;
+      email: string;
+      username: string | null;
+      display_name: string | null;
+      avatar_url: string | null;
+    }>())!;
+  const user: SessionUser = {
+    id: run.id,
+    email: run.email,
+    username: run.username,
+    displayName: run.display_name || run.email.split("@")[0],
+    avatarUrl: run.avatar_url,
+  };
+  const request = JSON.parse(run.request) as RunRequest;
+  const pack = PACKS[run.pack];
+  const plan = await getPlan(user.id);
+  const models = await modelsForPack(pack.id, request.model);
+  if (!models.length) throw new HttpError(503, "No model in this pack is available right now.");
+  const conversation = await requireConversation(user.id, run.conversation_id);
+  const research = request.research
+    ? await openRun(user.id, request.research, { plan, pack: pack.id, model: request.model })
+    : null;
+  const controller = new AbortController();
+  controllers().set(runId, controller);
 
   const encoder = new TextEncoder();
   let parts: Part[] = [];
@@ -143,19 +284,24 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
 
   const work = async () => {
     emit({ type: "started", conversation_id: conversation.id, run_id: runId, model: models[0].id, pack: pack.id });
-    const title = isNew ? writeTitle(user.id, request.text, controller.signal) : null;
-    const messageId = nanoid();
+    const title = request.title ? writeTitle(user.id, run.question ?? "", controller.signal) : null;
+    const messageId = request.answerId;
     let finish: FinishReason = "failed";
     let model = models[0].id;
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
       const [{ messages, knownUrls, memoryEnabled, files }, connected] = await Promise.all([
-        gather(user, conversation, focus),
+        gather(user, conversation, request.focus as Focus),
         connectorTools(user.id),
       ]);
       if (connected.names.length) {
         messages[0] = { role: "system", content: `${messages[0].content}\n\n${connectorPrompt(connected.names)}` };
+      }
+      const clock = localClock(request.timeZone);
+      if (clock) messages[0] = { role: "system", content: `${messages[0].content}\n\n${clock}` };
+      if (request.unattended) {
+        messages[0] = { role: "system", content: `${messages[0].content}\n\n${UNATTENDED}` };
       }
       const context: ToolContext = {
         userId: user.id,
@@ -166,15 +312,23 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         signal: controller.signal,
         memoryEnabled,
         knownUrls,
-        connected: [...connected.tools, ...documentTools(files)],
+        connected: [
+          ...connected.tools,
+          ...documentTools(files),
+          ...(request.unattended || conversation.temporary ? [] : [createTaskTool]),
+        ],
+        timeZone: request.timeZone,
+        unattended: request.unattended,
+        temporary: Boolean(conversation.temporary),
+        creditsLeft: () => (request.creditLimit ? request.creditLimit - credits : Number.POSITIVE_INFINITY),
         addCredits: (n) => {
           credits += n;
         },
       };
       const summary =
-        started || focus === "research"
-          ? await researchTurn({ context, emit, messages, pack: pack.id, model: choice?.id, run: started })
-          : await runTurn({ pack, models, effort: request.effort, messages, context, emit });
+        research || request.focus === "research"
+          ? await researchTurn({ context, emit, messages, pack: pack.id, model: request.model, run: research })
+          : await runTurn({ pack, models, effort: request.effort as Effort, messages, context, emit });
       ({ finish, model } = summary);
       totals = summary;
     } catch (error) {
@@ -189,12 +343,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
       }
     }
 
-    // A tool that was still running when the turn ended did not finish.
-    parts = parts.map((part) =>
-      part.type === "tool" && (part.state === "running" || part.state === "asking")
-        ? { ...part, state: "failed", note: "Stopped", ask: undefined }
-        : part,
-    );
+    parts = settleParts(parts);
     const status = failure ? "failed" : finish === "cancelled" ? "cancelled" : "completed";
     if (parts.length) {
       await saveMessage({
@@ -205,7 +354,11 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         parts,
         model,
         status: status === "completed" ? "complete" : status,
+        parentId: request.questionId,
       });
+    } else {
+      // Nothing new to show, so an earlier answer comes back.
+      await showPath(db, conversation.id, request.questionId);
     }
     await db
       .prepare(
@@ -224,6 +377,9 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         runId,
       )
       .run();
+    if (request.unattended) await settleRun(runId);
+    // Opening the chat clears it.
+    await db.prepare("UPDATE conversations SET unread = 1 WHERE id = ?").bind(conversation.id).run();
     const newTitle = title ? await title : undefined;
     if (newTitle) {
       await db
@@ -244,18 +400,17 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         .catch((error) => console.error("Could not save the turn", error))
         .finally(() => {
           push = () => {};
+          controllers().delete(runId);
           try {
             sink.close();
           } catch {
             // The reader has already gone.
           }
         });
-      // Lets a stopped turn finish saving after the browser disconnects.
       void getCloudflareContext({ async: true }).then(({ ctx }) => ctx.waitUntil(done));
     },
     cancel() {
       push = () => {};
-      controller.abort();
     },
   });
   return new Response(stream, {
@@ -267,13 +422,23 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
 const MAX_ATTACHED_CHARS = 160_000;
 const MAX_PROJECT_CHARS = 80_000;
 
+const UNATTENDED =
+  "This is a scheduled task. The user is not here and will read the result later, so do not ask questions. Do the whole task now and give the finished result.";
+
+/** The person's own date and time, which "tomorrow at 8" depends on. */
+function localClock(timeZone?: string): string {
+  if (!timeZone) return "";
+  const now = new Date().toLocaleString("en-GB", { timeZone, dateStyle: "full", timeStyle: "short" });
+  return `The user's time zone is ${timeZone}. It is ${now} there.`;
+}
+
 export async function gather(user: SessionUser, conversation: Conversation, focus?: Focus) {
   const db = await getDb();
   const profile = await db
     .prepare("SELECT custom_instructions, memory_enabled, preferences FROM users WHERE id = ?")
     .bind(user.id)
     .first<{ custom_instructions: string | null; memory_enabled: number; preferences: string | null }>();
-  const memoryEnabled = Boolean(profile?.memory_enabled ?? 1);
+  const memoryEnabled = Boolean(profile?.memory_enabled ?? 1) && !conversation.temporary;
   const preferences = parsePreferences(profile?.preferences);
   const memories = memoryEnabled
     ? (

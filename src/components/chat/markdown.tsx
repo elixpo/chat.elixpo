@@ -33,7 +33,10 @@ function CodeBlock({ children, language }: { children: React.ReactNode; language
         <span className="meta">{language || "text"}</span>
         <CopyButton text={() => pre.current?.textContent ?? ""} label="Copy code" />
       </div>
-      <pre ref={pre}>{children}</pre>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long line is scrolled with the keyboard */}
+      <pre ref={pre} tabIndex={0}>
+        {children}
+      </pre>
     </div>
   );
 }

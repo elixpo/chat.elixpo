@@ -4,8 +4,11 @@ import {
   Brain,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   FileCode2,
   FileText,
+  GitBranch,
   LoaderCircle,
   PanelRight,
   Pencil,
@@ -39,6 +42,7 @@ const TOOL_LABELS: Record<string, string> = {
   update_artifact: "Updated the artifact",
   read_artifact: "Opened the artifact",
   remember: "Saved a memory",
+  create_task: "Scheduled a task",
 };
 
 const host = (url: string) => {
@@ -198,7 +202,54 @@ export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOp
   );
 }
 
+/** Moves between the versions of an edited message or a repeated answer. */
+function Versions({ message, onVersion }: { message: MessageView; onVersion?: (id: string) => void }) {
+  const all = message.versions;
+  if (!all || !onVersion) return null;
+  const now = all.indexOf(message.id);
+  const step = (by: number, label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={label}
+      title={label}
+      disabled={!all[now + by]}
+      onClick={() => onVersion(all[now + by])}
+    >
+      {icon}
+    </button>
+  );
+  return (
+    <span className="versions">
+      {step(-1, "Earlier version", <ChevronLeft size={15} />)}
+      <span>
+        <span className="sr-only">Version </span>
+        {now + 1} / {all.length}
+      </span>
+      {step(1, "Later version", <ChevronRight size={15} />)}
+    </span>
+  );
+}
+
+function BranchButton({ onBranch }: { onBranch?: () => void }) {
+  if (!onBranch) return null;
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label="Branch into a new chat"
+      title="Branch into a new chat"
+      onClick={onBranch}
+    >
+      <GitBranch size={15} />
+    </button>
+  );
+}
+
 export interface MessageActions {
+  /** Shows another version of this message. */
+  onVersion?: (id: string) => void;
+  onBranch?: () => void;
   onRegenerate?: () => void;
   onEdit?: (text: string) => void;
 }
@@ -213,6 +264,8 @@ export function Message({
   onRegenerate,
   onEdit,
   onResearch,
+  onVersion,
+  onBranch,
 }: {
   message: MessageView;
   live?: boolean;
@@ -291,6 +344,8 @@ export function Message({
             >
               <Pencil size={15} />
             </button>
+            <BranchButton onBranch={onBranch} />
+            <Versions message={message} onVersion={onVersion} />
           </div>
         )}
       </article>
@@ -311,7 +366,10 @@ export function Message({
   const readAloud = async () => {
     setSpeech("loading");
     try {
-      setSpeech((await api<{ asset: AssetRef }>("/api/speech", { body: { text: text.slice(0, 4000) } })).asset);
+      setSpeech(
+        (await api<{ asset: AssetRef }>("/api/speech", { body: { text: text.slice(0, 4000), message_id: message.id } }))
+          .asset,
+      );
     } catch (error) {
       setSpeech(null);
       toast.error(errorText(error));
@@ -395,6 +453,8 @@ export function Message({
               <RefreshCw size={16} />
             </button>
           )}
+          <BranchButton onBranch={onBranch} />
+          <Versions message={message} onVersion={onVersion} />
         </div>
       )}
       {speech && speech !== "loading" && (

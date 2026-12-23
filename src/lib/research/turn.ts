@@ -3,16 +3,21 @@ import type { TurnSummary } from "@/lib/agent/harness";
 import type { ChatMessage } from "@/lib/agent/pollinations";
 import type { ToolContext } from "@/lib/agent/tools";
 import type { PackId } from "@/lib/models/packs";
+import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
-import { endRun, makePlan, type StartedRun } from "./plan";
+import { acceptPlan, makePlan, openRun, type StartedRun } from "./plan";
 import { runResearch } from "./run";
+import { endResearch } from "./settle";
 
 const textOf = (message?: ChatMessage) =>
   typeof message?.content === "string"
     ? message.content
     : (message?.content ?? []).flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
-/** One turn of research: it shows a plan, or carries out one that was started. */
+/**
+ * One turn of research: it shows a plan, or carries out one that was started.
+ * In a scheduled task nobody can press Start, so it does both.
+ */
 export async function researchTurn(input: {
   context: ToolContext;
   emit: (event: AgentEvent) => void;
@@ -21,7 +26,8 @@ export async function researchTurn(input: {
   model?: string;
   run: StartedRun | null;
 }): Promise<TurnSummary> {
-  const { context, emit, run } = input;
+  const { context, emit } = input;
+  let { run } = input;
   const summary: TurnSummary = {
     finish: "completed",
     model: run?.models.writer[0].id ?? input.model ?? "",
@@ -45,11 +51,18 @@ export async function researchTurn(input: {
       signal: context.signal,
       addCredits: context.addCredits,
     });
-    emit({ type: "plan", plan });
-    return summary;
+    if (!context.unattended) {
+      emit({ type: "plan", plan });
+      return summary;
+    }
+    const choice = { plan: context.plan, pack: input.pack, model: input.model };
+    const left = context.creditsLeft?.() ?? Number.POSITIVE_INFINITY;
+    const accepted = await acceptPlan(context.userId, context.runId, { ...plan, answer: "" }, choice, left);
+    emit({ type: "plan", plan: { ...plan, ask: undefined, state: "started" } });
+    run = await openRun(context.userId, accepted, choice);
+    summary.model = run.models.writer[0].id;
   }
 
-  let spent = 0;
   let status: "done" | "stopped" | "failed" = "failed";
   try {
     const { made, cut } = await runResearch({
@@ -60,10 +73,7 @@ export async function researchTurn(input: {
       run,
       signal: context.signal,
       emit,
-      addCredits: (credits) => {
-        spent += credits;
-        context.addCredits(credits);
-      },
+      addCredits: context.addCredits,
     });
     if (!made) {
       throw new HttpError(
@@ -80,6 +90,6 @@ export async function researchTurn(input: {
     if (context.signal.aborted) status = "stopped";
     throw error;
   } finally {
-    await endRun(context.conversationId, run.id, status, spent);
+    await endResearch(await getDb(), context.runId, status);
   }
 }

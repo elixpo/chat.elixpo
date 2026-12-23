@@ -1,12 +1,14 @@
 "use client";
 
-import { AppWindow, FileSearch, ImagePlus, Link2, Mic, Share2, X } from "lucide-react";
+import { AppWindow, FileSearch, GitBranch, ImagePlus, Link2, MessageCircleDashed, Mic, Share2, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
 import { EditableName } from "@/components/ui/editable-name";
 import { type ArtifactRef, type AssetRef, partsToText } from "@/lib/agent/events";
+import type { Conversation } from "@/lib/chat/db";
 import { useAgent } from "@/lib/chat/use-agent";
 import { api, message } from "@/lib/client";
 import { documentType } from "@/lib/documents/shared";
@@ -19,6 +21,27 @@ import { Message } from "./message";
 import { useModelChoice } from "./model-picker";
 import { VoiceCall } from "./voice-call";
 
+/** Deletes a temporary chat when the page is left, in any way. The daily cleanup catches the rest. */
+function useTemporary(on: boolean, chatId: React.RefObject<string | undefined>) {
+  useEffect(() => {
+    if (!on) return;
+    const end = () => {
+      const id = chatId.current;
+      chatId.current = undefined;
+      if (id) fetch(`/api/chats/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
+    };
+    // The browser may show this page again from memory, but its chat is gone.
+    const back = (event: PageTransitionEvent) => event.persisted && window.location.reload();
+    window.addEventListener("pagehide", end);
+    window.addEventListener("pageshow", back);
+    return () => {
+      window.removeEventListener("pagehide", end);
+      window.removeEventListener("pageshow", back);
+      end();
+    };
+  }, [on, chatId]);
+}
+
 const STARTERS = [
   { icon: FileSearch, text: "Compare three topics from this week's science news, with sources" },
   { icon: ImagePlus, text: "Draw a poster for a small jazz night in a bookshop" },
@@ -30,13 +53,20 @@ export function ChatView({
   id,
   initialText = "",
   projectId,
+  temporary = false,
+  onTemporary,
 }: {
   id?: string;
   initialText?: string;
   projectId?: string;
+  /** The chat is deleted when this page is left. */
+  temporary?: boolean;
+  onTemporary?: (on: boolean) => void;
 }) {
   const account = useAccount();
-  const agent = useAgent(id);
+  const router = useRouter();
+  const agent = useAgent(id, temporary);
+  useTemporary(temporary, agent.chatId);
   const { messages, status, chat } = agent;
   const [choice, changeChoice] = useModelChoice();
   const [panel, setPanel] = useState<ArtifactRef | LoadedArtifact | null>(null);
@@ -128,7 +158,24 @@ export function ChatView({
     if (made?.type === "artifact") openArtifact(made.artifact);
   }, [running, lastParts, openArtifact]);
 
-  const send = agent.send;
+  const { send, showVersion } = agent;
+  const branch = async (messageId: string) => {
+    if (!chat) return;
+    try {
+      const made = await api<{ chat: Conversation }>(`/api/chats/${chat.id}/branch`, {
+        body: { message_id: messageId },
+      });
+      window.dispatchEvent(new Event("chats-changed"));
+      router.push(`/chat/${made.chat.id}`);
+    } catch (error) {
+      toast.error(message(error));
+    }
+  };
+  const version = (messageId: string) => {
+    // The reader stays where they are, on the message whose version changed.
+    follow.current = false;
+    showVersion(messageId).catch((error) => toast.error(message(error)));
+  };
   const edit = useCallback(
     (messageId: string, text: string) => {
       const original = messages.find((m) => m.id === messageId);
@@ -155,13 +202,13 @@ export function ChatView({
       initialText={starter.text}
       choice={choice}
       onChoice={changeChoice}
-      onStop={agent.stop}
-      onCall={() => setCalling(true)}
-      onSend={(text, attachments, focus) => {
+      onStop={() => agent.stop().catch((error) => toast.error(message(error)))}
+      onCall={temporary ? undefined : () => setCalling(true)}
+      onSend={(text, attachments, focus, uploads) => {
         follow.current = true;
         // The composer moves to the bottom of the page and must start empty there.
         if (starter.text) setStarter((s) => ({ text: "", key: s.key + 1 }));
-        send({ text, attachments, ...choice, focus, projectId });
+        send({ text, attachments, uploads, ...choice, focus, projectId });
       }}
     />
   );
@@ -188,12 +235,36 @@ export function ChatView({
     return (
       <div className="chat">
         <div className="chat-col" style={{ overflowY: "auto" }}>
-          <div className="welcome">
-            <h1>
-              What are we <em>making today?</em>
-            </h1>
+          {onTemporary && !projectId && (
+            <div className="temporary-bar">
+              <button
+                type="button"
+                className="btn btn-small temporary-toggle"
+                aria-pressed={temporary}
+                title={temporary ? "Turn off temporary chat" : "Start a chat that is not saved"}
+                onClick={() => onTemporary(!temporary)}
+              >
+                <MessageCircleDashed size={16} /> Temporary chat{temporary && <X size={14} />}
+              </button>
+            </div>
+          )}
+          <div className="welcome" data-temporary={temporary}>
+            {temporary ? (
+              <>
+                <h1>
+                  This one <em>stays off the record.</em>
+                </h1>
+                <p className="temporary-note">
+                  It is not listed or searchable, and memory is off. The chat and its files are deleted when you leave.
+                </p>
+              </>
+            ) : (
+              <h1>
+                What are we <em>making today?</em>
+              </h1>
+            )}
             {composer}
-            {!projectId && (
+            {!projectId && !temporary && (
               <div className="starters">
                 {STARTERS.map(({ icon: Icon, text }) => (
                   <button type="button" key={text} onClick={() => setStarter((s) => ({ text, key: s.key + 1 }))}>
@@ -210,11 +281,22 @@ export function ChatView({
 
   const title = chat?.title ?? (messages[0] ? partsToText(messages[0].parts).slice(0, 60) : "");
   return (
-    <div className="chat" data-panel={Boolean(panel || opened)}>
+    <div className="chat" data-panel={Boolean(panel || opened)} data-temporary={temporary}>
       <div className="chat-col">
         <header className="chat-head">
-          <h1>{chat ? <EditableName value={title} label="Rename chat" onSave={rename} /> : title || "Chat"}</h1>
-          {chat && (
+          <h1>
+            {temporary ? (
+              <span className="temporary-title">
+                <MessageCircleDashed size={16} /> Temporary chat
+              </span>
+            ) : chat ? (
+              <EditableName value={title} label="Rename chat" onSave={rename} />
+            ) : (
+              title || "Chat"
+            )}
+          </h1>
+          {temporary && <span className="meta">Deleted when you leave</span>}
+          {chat && !temporary && (
             <button type="button" className="btn btn-small" onClick={() => share.current?.showModal()}>
               <Share2 size={14} /> Share
             </button>
@@ -232,6 +314,18 @@ export function ChatView({
           }}
         >
           <div className="thread">
+            {agent.origin && (
+              <p className="branch-note">
+                <GitBranch size={14} />
+                {agent.origin.title === null ? (
+                  "Branched from a chat that was deleted"
+                ) : (
+                  <span>
+                    Branched from <Link href={`/chat/${agent.origin.id}`}>{agent.origin.title}</Link>
+                  </span>
+                )}
+              </p>
+            )}
             <CitedFiles.Provider value={cited}>
               {messages.map((item, index) => {
                 const isLast = index === messages.length - 1;
@@ -252,6 +346,8 @@ export function ChatView({
                           }
                     }
                     onEdit={running ? undefined : (text) => edit(item.id, text)}
+                    onVersion={running ? undefined : version}
+                    onBranch={running || temporary ? undefined : () => branch(item.id)}
                     onRegenerate={
                       !running && isLast ? () => send({ text: "", ...choice, regenerate: true }) : undefined
                     }
@@ -270,7 +366,10 @@ export function ChatView({
                   <Link className="btn btn-small" href="/pricing">
                     See plans
                   </Link>
-                ) : agent.error.code !== "load" && !running && messages.length > 0 && chat ? (
+                ) : !["load", "running", "lost"].includes(agent.error.code) &&
+                  !running &&
+                  messages.length > 0 &&
+                  chat ? (
                   <button
                     type="button"
                     className="btn btn-small"

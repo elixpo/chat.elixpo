@@ -1,7 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 export const config = {
-  matcher: ["/chat/:path*", "/studio/:path*", "/library/:path*", "/projects/:path*", "/settings/:path*"],
+  matcher: [
+    "/chat/:path*",
+    "/studio/:path*",
+    "/library/:path*",
+    "/projects/:path*",
+    "/settings/:path*",
+    "/tasks/:path*",
+  ],
 };
 
 /**
