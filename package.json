@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/copy-pdfjs.mjs",
+    "prebuild": "node scripts/copy-pdfjs.mjs",
     "dev": "next dev --turbopack",
     "dev:voice": "wrangler dev --config worker/dev.toml --env-file .env.local",
     "build": "next build",
@@ -42,6 +44,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "^5.8.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.14.0"
