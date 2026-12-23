@@ -198,19 +198,26 @@ export function Tasks() {
             </>
           )}
           {data.tasks.length === 0 && (
+            <section className="task-empty">
+              <span className="project-icon">
+                <CalendarClock size={19} />
+              </span>
+              <div>
+                <h2>Nothing is scheduled yet</h2>
+                <p>
+                  Start from one of these, or say it in a chat: “Every weekday at 8, summarise the news on batteries.”
+                </p>
+              </div>
+            </section>
+          )}
+          {data.tasks.length < 4 && (
             <>
-              <section className="task-empty">
-                <span className="project-icon">
-                  <CalendarClock size={19} />
-                </span>
-                <div>
-                  <h2>Nothing is scheduled yet</h2>
-                  <p>
-                    Start from one of these, or say it in a chat: “Every weekday at 8, summarise the news on batteries.”
-                  </p>
+              {data.tasks.length > 0 && (
+                <div className="toolbar section-title">
+                  <h2>Ideas</h2>
                 </div>
-              </section>
-              <div className="card-grid">
+              )}
+              <div className="card-grid task-ideas">
                 {SUGGESTIONS.map(({ icon: Icon, title, note, draft }) => (
                   <button
                     type="button"

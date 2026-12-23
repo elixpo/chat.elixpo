@@ -4045,20 +4045,22 @@ kbd {
   gap: 0 0.8rem;
 }
 .task-when .select {
+  justify-content: space-between;
   width: 100%;
 }
+.task-ideas .project-card {
+  min-height: 0;
+}
 .task-days {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.4rem;
   margin: 0 0 1rem;
   padding: 0;
   border: 0;
 }
 .task-days button {
-  flex: 1;
-  min-width: 44px;
-  min-height: 38px;
+  min-height: 40px;
   border: 1px solid var(--line);
   border-radius: 0.7rem;
   font-size: 0.8rem;
