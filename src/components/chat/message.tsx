@@ -185,6 +185,8 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
   );
 }
 
+const KIND_LABELS: Partial<Record<ArtifactRef["kind"], string>> = { mermaid: "diagram", react: "app" };
+
 export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOpen: (artifact: ArtifactRef) => void }) {
   return (
     <button type="button" className="artifact-card" onClick={() => onOpen(artifact)}>
@@ -192,7 +194,8 @@ export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOp
       <span>
         <strong>{artifact.title}</strong>
         <small className="meta">
-          {artifact.kind === "code" ? (artifact.language ?? "code") : artifact.kind} · version {artifact.version}
+          {artifact.kind === "code" ? (artifact.language ?? "code") : (KIND_LABELS[artifact.kind] ?? artifact.kind)} ·
+          version {artifact.version}
         </small>
       </span>
     </button>

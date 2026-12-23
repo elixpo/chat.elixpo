@@ -4140,3 +4140,316 @@ kbd {
     padding-inline: 0.75rem;
   }
 }
+.frame-wait {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 200px;
+  margin: 0;
+  padding: 2rem;
+  color: var(--muted);
+  text-align: center;
+}
+.versions {
+  width: min(100% - 2rem, 1240px);
+}
+.versions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+.versions-bar > .btn {
+  margin-left: auto;
+}
+.versions-count {
+  font: 700 0.8rem var(--mono);
+}
+.versions-count b[data-kind="add"] {
+  color: var(--green);
+}
+.versions-count b[data-kind="del"] {
+  color: var(--orange);
+}
+.diff {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  font: 0.78rem / 1.65 var(--mono);
+}
+.diff-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.diff-line {
+  display: grid;
+  grid-template-columns: 3.2em 1.2em minmax(0, 1fr);
+  grid-column: 1;
+  grid-row: var(--row);
+  padding: 0.05rem 0.6rem 0.05rem 0;
+}
+.diff-line[data-right="true"] {
+  grid-column: 2;
+  border-left: 1px solid var(--line);
+}
+.diff-line > span {
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+.diff-line > span + span {
+  text-align: center;
+}
+.diff-line code {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-line[data-kind="none"] {
+  background: var(--paper-deep);
+}
+.diff-line[data-kind="del"] {
+  --mark: #f7c0b3;
+  background: #fdeeea;
+}
+.diff-line[data-kind="add"] {
+  --mark: #a9dfc1;
+  background: #e8f6ee;
+}
+[data-theme="dark"] .diff-line[data-kind="del"] {
+  --mark: #7a3526;
+  background: #33201b;
+}
+[data-theme="dark"] .diff-line[data-kind="add"] {
+  --mark: #215f3f;
+  background: #183025;
+}
+.diff-line:is([data-kind="del"], [data-kind="add"]) > span {
+  color: inherit;
+}
+.diff mark {
+  border-radius: 3px;
+  background: var(--mark);
+  color: inherit;
+}
+.diff-more {
+  width: 100%;
+  padding: 0.5rem;
+  background: var(--paper-deep);
+  color: var(--blue);
+  font:
+    700 0.76rem Arial,
+    Helvetica,
+    sans-serif;
+}
+.diff-more:hover {
+  text-decoration: underline;
+}
+.publish-text {
+  line-height: 1.6;
+}
+.publish-link {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.publish-link .input {
+  flex: 1;
+  min-width: 0;
+}
+.library-published {
+  margin-left: auto;
+}
+.published-list {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.published-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: var(--card);
+}
+.published-list h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+.published-list p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.published-list p:not(.error) {
+  color: var(--muted);
+}
+.published-buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+}
+.published > header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.published > header h1,
+.published > header > span:not(.error) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.published-report {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.published-report:hover,
+.published footer a {
+  text-decoration: underline;
+}
+.published[data-running="true"] {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.published > iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.published main {
+  width: min(100% - 2.4rem, 760px);
+  margin: 0 auto;
+  padding: 3.5rem 0 4rem;
+}
+.published main > h1,
+.published .markdown h1 {
+  margin: 0 0 1.6rem;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 520;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+.published .markdown {
+  font-size: 1.05rem;
+  line-height: 1.75;
+}
+.published-drawing {
+  width: 100%;
+  max-height: 75vh;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #fff;
+  object-fit: contain;
+}
+.published footer {
+  margin-top: 3.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.published-card {
+  width: min(100% - 2rem, 560px);
+  margin: 4rem auto 6rem;
+  padding: 1.8rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--card);
+  line-height: 1.6;
+}
+.published-card h1 {
+  margin-bottom: 0.7rem;
+  font-size: 1.7rem;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.report-reasons {
+  display: grid;
+  gap: 0.2rem;
+  margin: 1.2rem 0;
+  padding: 0;
+  border: 0;
+}
+.report-reasons label {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.92rem;
+}
+.report-reasons input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.report-done {
+  text-align: center;
+}
+.report-done svg {
+  color: var(--green);
+}
+@media (max-width: 860px) {
+  .diff-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .diff-line,
+  .diff-line[data-right="true"] {
+    grid-column: 1;
+    grid-row: auto;
+    border-left: 0;
+  }
+  .diff-line[data-kind="none"],
+  .diff-line[data-kind="same"][data-right="true"] {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .published-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .published-buttons {
+    flex-wrap: wrap;
+  }
+  .library-published {
+    margin-left: 0;
+  }
+  .published > header {
+    gap: 0.7rem;
+    padding: 0.5rem 0.8rem;
+  }
+  /* Hidden from sight only, because it names the link. */
+  .published > header .brand > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media print {
+  .published > header,
+  .published footer {
+    display: none;
+  }
+}
