@@ -41,8 +41,8 @@ const change = (path, text) => () => { fs.mkdirSync(require("path").dirname(path
     headers: { Authorization: "Bearer " + process.env.CRUMB_EXEC_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ model: option("--model").replace("exec/", ""), stream: true, messages: [{ role: "user", content: request }] }),
   }).catch(() => null);
-  if (reply && !reply.ok) { say({ type: "failed", reason: "HTTP " + reply.status }); console.error("Error: HTTP " + reply.status); process.exit(1); }
-  if (reply) await reply.text();
+  if (!reply?.ok) { const reason = reply ? "HTTP " + reply.status : "no answer"; say({ type: "failed", reason }); console.error("Error: " + reason); process.exit(1); }
+  await reply.text();
   say({ type: "reasoning", text: "I should look at the project first." });
   if (option("--resume")) await speak("Picking up where we left off. ");
   await speak("I will read the project before changing it. ");
