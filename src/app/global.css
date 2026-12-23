@@ -2610,6 +2610,10 @@ kbd {
   color: #142018;
   font-weight: 700;
 }
+
+.avatar[data-initial]::before {
+  content: attr(data-initial);
+}
 .avatar img {
   width: 100%;
   height: 100%;

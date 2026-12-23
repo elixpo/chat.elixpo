@@ -286,9 +286,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <>
                     <Avatar name={account.displayName} src={account.avatarUrl} />
                     <span className="side-who">
-                      <strong>{account.displayName}</strong>
+                      <strong>{account.displayName}</strong>{" "}
                       <small>{account.username ? `@${account.username}` : account.email}</small>
-                    </span>
+                    </span>{" "}
                     <span className="plan-tag">{PLANS[account.plan].name}</span>
                   </>
                 }
