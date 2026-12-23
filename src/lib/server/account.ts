@@ -24,6 +24,8 @@ export async function eraseUser(userId: string): Promise<void> {
     byUser("image_generations"),
     byUser("conversation_pins"),
     byUser("conversations"),
+    byUser("skill_switches"),
+    byUser("skills"),
     byUser("projects"),
     byUser("memories"),
     byUser("usage_ledger"),
