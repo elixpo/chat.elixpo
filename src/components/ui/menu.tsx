@@ -167,10 +167,12 @@ export function MenuItem({
     tabIndex: -1,
   };
   if (target) {
+    // An API address or another site must not be fetched ahead of the click.
+    const Tag = target.startsWith("/") && !target.startsWith("/api/") ? Link : "a";
     return (
-      <Link {...shared} role="menuitem" href={target} onClick={close}>
+      <Tag {...shared} role="menuitem" href={target} onClick={close}>
         {body}
-      </Link>
+      </Tag>
     );
   }
   return (
