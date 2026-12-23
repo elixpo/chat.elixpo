@@ -8,6 +8,8 @@ import { learnUrls, type ToolContext } from "@/lib/agent/tools";
 import type { SessionUser } from "@/lib/auth/session";
 import { getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import { connectorPrompt, connectorTools } from "@/lib/connectors";
+import { viewFiles } from "@/lib/documents/store";
+import { documentTools } from "@/lib/documents/tools";
 import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
 import { getDb } from "@/lib/server/env";
@@ -137,7 +139,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
-      const [{ messages, knownUrls, memoryEnabled }, connected] = await Promise.all([
+      const [{ messages, knownUrls, memoryEnabled, files }, connected] = await Promise.all([
         gather(user, conversation, request.focus),
         connectorTools(user.id),
       ]);
@@ -153,7 +155,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         signal: controller.signal,
         memoryEnabled,
         knownUrls,
-        connected: connected.tools,
+        connected: [...connected.tools, ...documentTools(files)],
         addCredits: (n) => {
           credits += n;
         },
@@ -247,6 +249,10 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
   });
 }
 
+/** Room for the text of files in one prompt. What does not fit is searched instead. */
+const MAX_ATTACHED_CHARS = 160_000;
+const MAX_PROJECT_CHARS = 80_000;
+
 export async function gather(user: SessionUser, conversation: Conversation, focus?: Focus) {
   const db = await getDb();
   const profile = await db
@@ -268,7 +274,7 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
     ? (
         await db
           .prepare(
-            "SELECT * FROM assets WHERE project_id = ? AND user_id = ? AND origin = 'upload' ORDER BY created_at LIMIT 20",
+            "SELECT * FROM assets WHERE project_id = ? AND user_id = ? AND origin = 'upload' ORDER BY created_at LIMIT 40",
           )
           .bind(project.id, user.id)
           .all<AssetRow>()
@@ -289,7 +295,15 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
     const [row] = await getAssets(user.id, [id]).catch(() => []);
     if (row) assets.set(id, row);
   }
-  const history = await buildHistory(rows, assets, async (row) => toDataUri(await readMedia(row)));
+  // The newest files are the likeliest to be asked about, so they get the room first.
+  const attached = [...assets.values()].filter((row) => row.kind === "file").reverse();
+  const views = await viewFiles(attached, MAX_ATTACHED_CHARS);
+  const projectViews = await viewFiles(
+    projectFiles.filter((row) => row.kind === "file"),
+    MAX_PROJECT_CHARS,
+    MAX_PROJECT_CHARS / 2,
+  );
+  const history = await buildHistory(rows, assets, async (row) => toDataUri(await readMedia(row)), views);
 
   const knownUrls = new Set<string>();
   // A reply that used a connected app may repeat an address from it, so those are not trusted.
@@ -311,7 +325,15 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
     customInstructions: profile?.custom_instructions ?? null,
     memories,
     project,
-    projectFiles,
+    projectFiles: [...projectViews.values()],
+    hasFiles: views.size + projectViews.size > 0,
   });
-  return { messages: [{ role: "system" as const, content: system }, ...history], knownUrls, memoryEnabled };
+  const known = [...projectViews.values(), ...views.values()];
+  return {
+    messages: [{ role: "system" as const, content: system }, ...history],
+    knownUrls,
+    memoryEnabled,
+    // Files that are in the prompt whole need no search, unless they are beside one that is not.
+    files: known.some((view) => view.text === null) ? known.map(({ id, name }) => ({ id, name })) : [],
+  };
 }
