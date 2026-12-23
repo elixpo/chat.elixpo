@@ -14,15 +14,11 @@ test("a turn goes on through a reload, in two tabs and while away @phone", async
   await page.goto("/chat/new");
   await send(page, "a slow answer please");
   await started(page);
-  const url = page.url();
-  await page.reload();
-  await expect(working(page)).toBeVisible();
+  const second = await context.newPage();
+  await Promise.all([page.reload(), second.goto(page.url())]);
+  await Promise.all([expect(working(page)).toBeVisible(), expect(working(second)).toBeVisible()]);
   await expect(page.locator(".turn .markdown h2").first()).toBeVisible();
   await shot(page, "live-rejoined");
-
-  const second = await context.newPage();
-  await second.goto(url);
-  await expect(working(second)).toBeVisible();
   await expect(second.locator(".turn .markdown h2").first()).toBeVisible();
   await expect(working(second)).toBeHidden({ timeout: 40_000 });
   await expect(working(page)).toBeHidden();
@@ -175,5 +171,5 @@ test("a task is scheduled from a chat after asking, also after a reload @phone",
   await question.getByRole("button", { name: "Schedule" }).click();
   await expect(page.getByText("Your task is on the Tasks page.")).toBeVisible();
   await page.goto("/tasks");
-  await expect(page.getByText("Morning news")).toBeVisible();
+  await expect(page.locator(".task h2")).toHaveText("Morning news");
 });
