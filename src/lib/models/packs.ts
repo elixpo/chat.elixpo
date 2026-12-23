@@ -100,6 +100,9 @@ export const FOCUSES = {
 export type Focus = keyof typeof FOCUSES;
 export const isFocus = (value: unknown): value is Focus => typeof value === "string" && Object.hasOwn(FOCUSES, value);
 
+/** Live voice calls. The larger model costs about four times as much, so a day's credits would last a minute or two. */
+export const VOICE_MODEL = "openai/gpt-realtime-2.1-mini";
+
 export type MediaTask = "search" | "image" | "edit" | "video" | "speech" | "music" | "transcription";
 
 export const MEDIA_ROUTES: Record<MediaTask, string[]> = {

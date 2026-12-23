@@ -371,7 +371,7 @@ const KIND_NAMES: Record<string, string> = {
   search: "Web search",
   image: "Images",
   video: "Video",
-  audio: "Speech and music",
+  audio: "Voice, speech and music",
   transcription: "Dictation",
 };
 

@@ -79,6 +79,10 @@ export interface Usage {
   images?: number;
   seconds?: number;
   characters?: number;
+  /** Tokens of sound in a voice call. The text counts above leave them out. */
+  audioInputTokens?: number;
+  cachedAudioTokens?: number;
+  audioOutputTokens?: number;
 }
 
 /** Token-priced image models report no count up front; this is a typical image. */
@@ -100,6 +104,13 @@ export function costInPollen(model: CatalogModel, usage: Usage): number {
   if (usage.seconds) {
     pollen +=
       usage.seconds * (price("completionVideoSeconds") + price("completionAudioSeconds") + price("promptAudioSeconds"));
+  }
+  if (usage.audioInputTokens || usage.audioOutputTokens) {
+    // Cached sound costs about five times cached text. The catalogue lists it outside its price table.
+    const heard = Math.min(usage.cachedAudioTokens ?? 0, usage.audioInputTokens ?? 0);
+    pollen += ((usage.audioInputTokens ?? 0) - heard) * price("promptAudioTokens");
+    pollen += heard * (price("promptCachedTokens") * 5 || price("promptAudioTokens"));
+    pollen += (usage.audioOutputTokens ?? 0) * price("completionAudioTokens");
   }
   if (usage.characters) pollen += usage.characters * price("completionAudioTokens");
   return pollen;
