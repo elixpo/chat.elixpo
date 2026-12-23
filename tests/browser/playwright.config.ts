@@ -15,6 +15,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     screenshot: "only-on-failure",
+    // Names the step that hangs, where the limit of the whole test would not.
+    actionTimeout: 15_000,
     launchOptions: { executablePath },
   },
   projects: [
