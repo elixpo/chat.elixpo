@@ -6,6 +6,7 @@ const PAGES = [
   "/pricing",
   "/models",
   "/apps",
+  "/discover",
   "/help",
   "/news",
   "/podcast",
@@ -13,9 +14,12 @@ const PAGES = [
   "/chat/new",
   "/studio",
   "/library",
+  "/library/published",
   "/projects",
+  "/skills",
   "/tasks",
   "/settings",
+  "/not-a-page",
 ];
 
 for (const path of PAGES) {
