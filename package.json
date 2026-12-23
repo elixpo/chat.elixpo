@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:voice": "wrangler dev --config worker/dev.toml --env-file .env.local",
     "build": "next build",
     "start": "next start",
     "preview": "npx @opennextjs/cloudflare build && npx wrangler dev",
