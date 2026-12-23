@@ -31,6 +31,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { ConfirmHost, confirm } from "@/components/ui/confirm";
 import { NameInput } from "@/components/ui/editable-name";
 import { Menu, MenuItem, MenuLine } from "@/components/ui/menu";
+import { LumiSays, type Pose, Scene } from "@/components/ui/scene";
 import { PLANS, type PlanId } from "@/lib/billing/plans";
 import type { Conversation, SearchHit } from "@/lib/chat/db";
 import { onNews } from "@/lib/chat/news";
@@ -177,8 +178,20 @@ function ChatRow({
   );
 }
 
+/** What Lumi says at the end of each page. The first path that fits is used. */
+const NOTES: [path: string, pose: Pose, line: string][] = [
+  ["/studio", "easel", "Describe it badly if you have to. I have seen worse briefs, and some of them were mine."],
+  ["/library/published", "plane", "These are out in the world. You can call them back whenever you like."],
+  ["/library", "camera", "I keep everything you make in here. Yes, even the seventh try at that logo."],
+  ["/projects", "map", "Give each big idea its own room. Mine is mostly bamboo."],
+  ["/skills", "wizard", "Teach me once and I will do it your way every time. No treats needed. Fine, one treat."],
+  ["/tasks", "nap", "You sleep, I work. Then I sleep, and we do not talk about it."],
+  ["/settings", "gear", "Turn whatever you like. I will put the loose screws back later."],
+];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const note = NOTES.find(([path]) => pathname === path || pathname.startsWith(`${path}/`));
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const [chats, setChats] = useState<Conversation[] | null>(null);
@@ -354,11 +367,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
         <button type="button" className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />
-        <main className="main">
+        <main className="main has-scene">
+          <Scene />
           <button type="button" className="icon-btn menu-toggle" aria-label="Open menu" onClick={() => setOpen(true)}>
             <MenuIcon size={18} />
           </button>
           {children}
+          {note && <LumiSays pose={note[1]}>{note[2]}</LumiSays>}
         </main>
         <SearchDialog ref={search} />
         <ConfirmHost />

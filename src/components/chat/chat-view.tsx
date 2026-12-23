@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
 import { EditableName } from "@/components/ui/editable-name";
+import { Lumi } from "@/components/ui/scene";
 import { type ArtifactRef, type AssetRef, partsToText } from "@/lib/agent/events";
 import type { Conversation } from "@/lib/chat/db";
 import { useAgent } from "@/lib/chat/use-agent";
@@ -252,6 +253,7 @@ export function ChatView({
             </div>
           )}
           <div className="welcome" data-temporary={temporary}>
+            <Lumi pose={temporary ? "ninja" : "hello"} />
             {temporary ? (
               <>
                 <h1>
