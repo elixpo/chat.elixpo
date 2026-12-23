@@ -4,7 +4,7 @@ import { accessible, expect, noSidewaysScroll, send, shot, test } from "./helper
 
 const FACT = "The standby motor starts 12 seconds after the mains breaks.";
 async function attach(page: Page, name: string, bytes: Uint8Array) {
-  const input = page.locator('.composer input[type="file"]');
+  const input = page.getByRole("main").locator('.composer input[type="file"]');
   // A file chosen before the page has started would be missed.
   await expect.poll(() => input.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__react")))).toBe(true);
   await input.setInputFiles({ name, mimeType: "", buffer: Buffer.from(bytes) });
