@@ -1,9 +1,14 @@
+import type { Page } from "@playwright/test";
 import { docx, handbook, pdf, xlsx } from "../files.mjs";
 import { accessible, expect, noSidewaysScroll, send, shot, test } from "./helpers";
 
 const FACT = "The standby motor starts 12 seconds after the mains breaks.";
-const attach = (page: import("@playwright/test").Page, name: string, bytes: Uint8Array) =>
-  page.locator('.composer input[type="file"]').setInputFiles({ name, mimeType: "", buffer: Buffer.from(bytes) });
+async function attach(page: Page, name: string, bytes: Uint8Array) {
+  const input = page.locator('.composer input[type="file"]');
+  // A file chosen before the page has started would be missed.
+  await expect.poll(() => input.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__react")))).toBe(true);
+  await input.setInputFiles({ name, mimeType: "", buffer: Buffer.from(bytes) });
+}
 
 test("a 200 page PDF is attached, asked about, and opened at the cited page @phone", async ({ page }) => {
   await page.goto("/chat/new");
@@ -32,7 +37,7 @@ test("scanned pages are read only after asking", async ({ page }) => {
   await attach(page, "invoice.pdf", pdf([["This first page has ordinary text."], []]));
   await expect(page.getByRole("heading", { name: "Read the scanned page?" })).toBeVisible();
   await shot(page, "document-scanned");
-  await page.getByRole("button", { name: "Read it" }).click();
+  await page.getByRole("button", { name: "Read it", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove invoice.pdf" })).toBeVisible();
   await send(page, "hello");
   await page.getByRole("button", { name: "invoice.pdf" }).first().click();

@@ -3882,17 +3882,26 @@ kbd {
   font-size: 0.82rem;
 }
 .doc-bar form {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.thumb-file small {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 .doc-bar .input {
   display: inline-block;
   width: 3.6rem;
+  min-height: 34px;
   padding: 0.3rem 0.4rem;
   border-radius: 0.5rem;
   font-size: 0.82rem;
   text-align: center;
 }
 .doc-bar .segmented {
+  flex-wrap: nowrap;
   margin-left: auto;
 }
 .doc-bar .segmented button {
@@ -3926,6 +3935,14 @@ kbd {
   font-size: 0.9rem;
   line-height: 1.65;
 }
+.doc-body .markdown :is(th, td) {
+  max-width: 24rem;
+  min-width: max-content;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
 .doc-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -3938,5 +3955,12 @@ kbd {
 @media (max-width: 760px) {
   .viewer-media[data-document="true"] {
     height: 60vh;
+  }
+  .doc-bar {
+    gap: 0.1rem;
+    padding-inline: 0.4rem;
+  }
+  .doc-bar .segmented button {
+    padding-inline: 0.7rem;
   }
 }

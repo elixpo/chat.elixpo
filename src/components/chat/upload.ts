@@ -97,7 +97,7 @@ const askToRead = (name: string, count: number, all: number) =>
     title: count === 1 ? "Read the scanned page?" : `Read ${count} scanned pages?`,
     text:
       `${all === 1 ? "One page" : `${all} pages`} of “${name}” ${all === 1 ? "is a picture" : "are pictures"} without text. ` +
-      `${all > count ? `The first ${count} can be read. ` : ""}This uses about ${count} ${count === 1 ? "credit" : "credits"}.`,
+      `${all > count ? `The first ${count} can be read. ` : ""}This uses about ${count} ${count === 1 ? "credit" : "credits"}. If you cancel, the rest of the file is still attached.`,
     action: count === 1 ? "Read it" : "Read them",
   });
 

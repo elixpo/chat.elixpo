@@ -59,6 +59,7 @@ export function Thumb({ item }: { item: AssetRef }) {
   return (
     <span className="thumb-file">
       <FileText size={26} />
+      {documentType(item.mime) && <small>{documentType(item.mime)?.toUpperCase()}</small>}
     </span>
   );
 }
@@ -74,7 +75,11 @@ export function AssetViewer({
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => {
+    dialog.current?.showModal();
+    // A page number box in focus would open the keyboard on a phone.
+    dialog.current?.querySelector<HTMLElement>(".viewer-close")?.focus();
+  }, []);
   const attachable = item.kind === "image" || item.kind === "file";
 
   return (
