@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
+import { askFile, embeddings, readPicture } from "./mock-documents.mjs";
 
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -149,7 +150,7 @@ function mockCloudinary() {
       return Response.json({});
     }
     if (path === "/userinfo") return Response.json({});
-    let match = /^\/v1_1\/([^/]+)\/(image|video)\/(upload|destroy)$/.exec(path);
+    let match = /^\/v1_1\/([^/]+)\/(image|video|raw)\/(upload|destroy)$/.exec(path);
     if (match) {
       const [, cloud, type, action] = match;
       const data = await form();
@@ -170,7 +171,7 @@ function mockCloudinary() {
       state.files.set(key, { bytes, format });
       return Response.json({ public_id: id, version: 1700000000, format, bytes: bytes.length });
     }
-    match = /^\/v1_1\/([^/]+)\/resources\/(image|video)(\/authenticated)?$/.exec(path);
+    match = /^\/v1_1\/([^/]+)\/resources\/(image|video|raw)(\/authenticated)?$/.exec(path);
     if (match) {
       if (request.method === "GET")
         return bearer ? Response.json({ resources: [] }) : new Response("", { status: 401 });
@@ -178,10 +179,15 @@ function mockCloudinary() {
       for (const key of state.files.keys()) if (key.startsWith(prefix)) state.files.delete(key);
       return Response.json({ deleted: {} });
     }
-    match = /^\/([^/]+)\/(image|video)\/(upload|authenticated)\/(?:s--(.+?)--\/)?v\d+\/(.+)\.(\w+)$/.exec(path);
+    match = /^\/([^/]+)\/(image|video|raw)\/(upload|authenticated)\/(?:s--(.+?)--\/)?v\d+\/(.+?)(?:\.(\w+))?$/.exec(
+      path,
+    );
     if (match) {
       const [, cloud, type, delivery, signature, id, format] = match;
-      if (delivery === "authenticated" && sign("sha1", `${id}.${format}`, "base64url").slice(0, 8) !== signature) {
+      if (
+        delivery === "authenticated" &&
+        sign("sha1", format ? `${id}.${format}` : id, "base64url").slice(0, 8) !== signature
+      ) {
         return new Response("", { status: 401 });
       }
       const file = state.files.get(`/${cloud}/${type}/${delivery}/${id}`);
@@ -256,11 +262,17 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
       return response.end(wav());
     }
     if (path === "/v1/audio/transcriptions") return json({ text: "Hello from the microphone" });
+    if (path === "/v1/embeddings") {
+      const made = embeddings(body);
+      return made ? json(made) : json({ error: "too many inputs" }, 400);
+    }
     if (path !== "/v1/chat/completions") return json({ error: "not found" }, 404);
 
     const lastUser = body.messages.findLastIndex((m) => m.role === "user");
     const asked = textOf(body.messages[lastUser]?.content).toLowerCase();
     const usage = { prompt_tokens: 900, completion_tokens: 120 };
+    const picture = readPicture(body.messages);
+    if (picture) return json({ choices: [{ message: { content: picture } }], usage });
     if (!body.stream) {
       const search = /sonar|search/.test(body.model);
       return json({
@@ -277,9 +289,13 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     const send = (delta, extra = {}) =>
       response.write(`data: ${JSON.stringify({ choices: [{ delta }], ...extra })}\n\n`);
-    const key = Object.keys(PLANS).find((word) => new RegExp(`\\b${word}\\b`).test(asked));
+    const file = body.tools && askFile(body.messages, lastUser);
+    const key = file ? undefined : Object.keys(PLANS).find((word) => new RegExp(`\\b${word}\\b`).test(asked));
     const ranTools = body.messages.slice(lastUser + 1).some((m) => m.role === "tool");
-    if (key && !ranTools && body.tools) {
+    if (file?.call) {
+      const call = { name: file.call.name, arguments: JSON.stringify(file.call.args) };
+      send({ tool_calls: [{ index: 0, id: `call_${requests.length}`, function: call }] });
+    } else if (key && !ranTools && body.tools) {
       send({ reasoning_content: "The request needs a tool." });
       PLANS[key].forEach((call, index) => {
         const args = JSON.stringify(call.args);
@@ -296,7 +312,7 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
         send({ tool_calls: [{ index, function: { arguments: args.slice(half) } }] });
       });
     } else {
-      const answer = key ? ANSWERS[key] : asked.includes("slow") ? `${PLAIN} `.repeat(20) : PLAIN;
+      const answer = file ? file.text : key ? ANSWERS[key] : asked.includes("slow") ? `${PLAIN} `.repeat(20) : PLAIN;
       for (const word of answer.match(/\S*\s*/g).filter(Boolean)) {
         if (response.destroyed) return;
         send({ content: word });
