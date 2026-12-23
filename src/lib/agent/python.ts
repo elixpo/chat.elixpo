@@ -15,6 +15,8 @@ const IN = { files: 20, bytes: 25 * MB };
 const OUT = { files: 8, bytes: 10 * MB };
 /** How long the sandbox waits for the next run before its variables are gone. */
 const LEASE_SECONDS = 300;
+/** The most that waiting time costs: 300 seconds of 2 processors and 2 GB. */
+const RUN_CREDITS = 3;
 
 /** A file name that is safe in a folder and unlike the ones taken. */
 export function fileName(name: string, taken: Set<string>): string {
@@ -39,7 +41,7 @@ async function chatFiles(ctx: ToolContext): Promise<AssetRow[]> {
   const db = await getDb();
   const { results: messages } = await db
     .prepare(
-      "SELECT * FROM messages WHERE conversation_id = ? AND parts IS NOT NULL ORDER BY created_at DESC LIMIT 200",
+      "SELECT * FROM messages WHERE conversation_id = ? AND hidden = 0 AND parts IS NOT NULL ORDER BY created_at DESC LIMIT 200",
     )
     .bind(ctx.conversationId)
     .all<any>();
@@ -125,6 +127,9 @@ export const pythonTool: Tool = {
     const code = typeof args.code === "string" ? args.code : "";
     if (!code.trim()) throw new HttpError(400, "code is required.", "bad_input");
     if (code.length > MAX_CODE) throw new HttpError(400, `code is longer than ${MAX_CODE} characters.`, "bad_input");
+    if (ctx.creditsLeft && ctx.creditsLeft() < RUN_CREDITS) {
+      throw new HttpError(402, "This would go over the credit limit of the task.", "task_limit");
+    }
     const limit = ctx.plan.sandbox.runSeconds;
     const opened = await openSandbox({
       userId: ctx.userId,

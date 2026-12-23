@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { POST as ask } from "@/app/api/chat/route";
 import type { AgentEvent } from "@/lib/agent/events";
-import { fileName, parseCell } from "@/lib/agent/python";
+import { fileName, parseCell, pythonTool } from "@/lib/agent/python";
+import type { ToolContext } from "@/lib/agent/tools";
+import { PLANS } from "@/lib/billing/plans";
 import { findSandbox, sweepSandboxes } from "@/lib/sandbox/lifecycle";
 import { saveAsset } from "@/lib/server/storage";
 import { startMock } from "./mock-pollinations.mjs";
@@ -140,6 +142,23 @@ test("the sweep deletes expired and unknown sandboxes, and only ours", async () 
   expect(left).not.toContain("stray");
   expect(left).not.toContain(row?.remote_id);
   expect(await findSandbox("python", id)).toBeNull();
+});
+
+test("a scheduled task cannot spend more on sandboxes than its limit", async () => {
+  const run = (left: number) =>
+    pythonTool.run({ code: "print(1)" }, {
+      userId: "u1",
+      plan: PLANS.free,
+      conversationId: "c1",
+      runId: "r1",
+      signal: new AbortController().signal,
+      addCredits: () => {},
+      creditsLeft: () => left,
+    } as unknown as ToolContext);
+  const made = mock.sandboxes.made.length;
+  await expect(run(2)).rejects.toMatchObject({ code: "task_limit" });
+  expect(mock.sandboxes.made.length).toBe(made);
+  expect((await run(3)).printed).toBe("1\n");
 });
 
 test("the tool is offered only when sandboxes are switched on", async () => {
