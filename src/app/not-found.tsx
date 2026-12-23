@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteFooter } from "@/components/site/chrome";
 import { SiteHeader } from "@/components/site/header";
 
 export default function NotFound() {
@@ -12,9 +13,13 @@ export default function NotFound() {
         <p>
           <Link className="btn btn-dark" href="/chat/new">
             Start a chat
+          </Link>{" "}
+          <Link className="btn" href="/help">
+            Get help
           </Link>
         </p>
       </main>
+      <SiteFooter />
     </>
   );
 }
