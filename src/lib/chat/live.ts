@@ -37,6 +37,14 @@ export class LiveTurn {
     return this.lines.at(-1)?.startsWith('{"type":"result"') ?? false;
   }
 
+  /** The last event that holds everything before it, or the first event. */
+  get snapshot() {
+    return Math.max(
+      0,
+      this.lines.findLastIndex((line) => line.startsWith('{"type":"resumed"')),
+    );
+  }
+
   /** Reads the turn's own stream to its end, whether or not anyone is watching. */
   async follow(source: ReadableStream<Uint8Array>): Promise<void> {
     const reader = source.getReader();

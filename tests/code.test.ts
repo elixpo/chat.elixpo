@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { GET as diff } from "@/app/api/code/[id]/diff/route";
 import { GET as patchFile, POST as zipFile } from "@/app/api/code/[id]/download/route";
-import { POST as follow } from "@/app/api/code/[id]/events/route";
+import { GET as follow } from "@/app/api/code/[id]/events/route";
 import { POST as say } from "@/app/api/code/[id]/messages/route";
 import { POST as pull } from "@/app/api/code/[id]/pull/route";
 import { GET as open, DELETE as remove, PATCH as rename } from "@/app/api/code/[id]/route";
@@ -17,7 +17,7 @@ import { type AgentEvent, applyEvent, type Part, partsToText } from "@/lib/agent
 import { parseNumbers, parseRaw } from "@/lib/code/changes";
 import { type Progress, readEvents, settleParts } from "@/lib/code/crumb-events";
 import { checkBranch, parseRepo } from "@/lib/code/github";
-import type { SessionView, TurnView } from "@/lib/code/sessions";
+import { addTurn, createSession, type SessionView, type TurnView } from "@/lib/code/sessions";
 import { codeTurn } from "@/lib/code/turn";
 import { eraseUser } from "@/lib/server/account";
 import { startMock } from "./mock-pollinations.mjs";
@@ -64,7 +64,12 @@ beforeEach(async () => {
   await signIn("u1");
   await signIn("u2");
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+  // Turns nobody waited for end here, not in the next test.
+  world.sql.exec("DELETE FROM code_sessions");
+  await Promise.all(world.waiting);
+  vi.restoreAllMocks();
+});
 
 type Handler = (request: Request, context: { params: Promise<any> }) => Promise<Response>;
 const call = (handler: Handler, body?: unknown, id = "", user = "u1") =>
@@ -86,6 +91,19 @@ const problem = async (answer: Response | Promise<Response>) => {
   const response = await answer;
   return [response.status, ((await response.json()) as any).error.code];
 };
+const read = (id: string, turn: string, user = "u1") =>
+  follow(
+    new Request(`https://chat.test/api/code/${id}/events?turn=${turn}`, {
+      headers: { cookie: `elixpo_session=token-${user}` },
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+/** A session whose first turn is not started, to follow it by hand. */
+async function waiting(request: string) {
+  const choice = { pack: "balanced" as const, model: "" };
+  const id = await createSession({ userId: "u1", request, source: "github", repo: "elixpo/demo", choice });
+  return { id, turn: await addTurn({ id, user_id: "u1" }, request, choice) };
+}
 const eventsOf = async (response: Response) =>
   (await response.text())
     .split("\n")
@@ -101,12 +119,12 @@ const fold = (events: AgentEvent[]) => events.reduce<Part[]>(applyEvent, []);
 
 async function session(text: string, body: Record<string, unknown> = { repo: "elixpo/demo" }) {
   const { id, turn } = await data<{ id: string; turn: string }>(call(begin, { text, ...body }));
-  const events = await eventsOf(await call(follow, { turn }, id));
+  const events = await eventsOf(await read(id, turn));
   return { id, turn, events, ...(await view(id)) };
 }
 const again = async (id: string, text: string, body = {}) => {
   const { turn } = await data<{ turn: string }>(call(say, { text, ...body }, id));
-  return { turn, events: await eventsOf(await call(follow, { turn }, id)), ...(await view(id)) };
+  return { turn, events: await eventsOf(await read(id, turn)), ...(await view(id)) };
 };
 const alive = () => [...mock.sandboxes.machines.values()].filter((machine: any) => machine.state === "running").length;
 const everything = () =>
@@ -162,12 +180,6 @@ test("a follow-up goes on in the same place", async () => {
   expect(next.session.files.map((file) => file.path)).toContain("test/greet.test.js");
 });
 
-test("look only changes nothing", async () => {
-  const { session: now, turns } = await session("explain this", { repo: "elixpo/demo", mode: "always-ask" });
-  expect(turns[0].finish).toBe("completed");
-  expect(now.files).toEqual([]);
-});
-
 test("an empty project and a zip file work without GitHub", async () => {
   const empty = await session("make a greeter", {});
   expect(empty.session).toMatchObject({ source: "empty", branch: null });
@@ -187,7 +199,7 @@ test("a project comes in and goes out as a zip", async () => {
   form.set("file", new File([bytes], "project.zip"));
   form.set("text", "greet people");
   const { id, turn } = await data(call(begin, form));
-  await eventsOf(await call(follow, { turn }, id));
+  await eventsOf(await read(id, turn));
   const { session: now } = await view(id);
   expect(now.source).toBe("zip");
   expect(now.files.map((file) => [file.path, file.status])).toEqual([["README.md", "changed"]]);
@@ -196,7 +208,7 @@ test("a project comes in and goes out as a zip", async () => {
   expect(await problem(call(begin, form))).toEqual([415, "bad_file"]);
   form.set("file", new File(["PK\x03\x04 broken"], "project.zip"));
   const broken = await data(call(begin, form));
-  const events = await eventsOf(await call(follow, { turn: broken.turn }, broken.id));
+  const events = await eventsOf(await read(broken.id, broken.turn));
   expect(events.find((event) => event.type === "failed")).toMatchObject({ code: "setup_failed" });
   expect(mock.sandboxes.killed).toContain(mock.sandboxes.made.at(-1).id);
   expect((await view(broken.id)).session.status).toBe("ended");
@@ -209,7 +221,6 @@ test("another person cannot reach a session, its files or its changes", async ()
     [diff],
     [patchFile],
     [zipFile, {}],
-    [follow, { turn }],
     [say, { text: "hi" }],
     [halt],
     [pull, { title: "x" }],
@@ -219,15 +230,16 @@ test("another person cannot reach a session, its files or its changes", async ()
   for (const [handler, body] of handlers) {
     expect(await problem(call(handler, body, id, "u2"))).toEqual([404, "not_found"]);
   }
+  expect(await problem(read(id, turn, "u2"))).toEqual([404, "not_found"]);
   expect((await data(call(list, undefined, "", "u2"))).sessions).toEqual([]);
   // Nor by naming the turn through a session of their own.
   const other = await data(call(begin, { text: "mine" }, "", "u2"));
-  expect(await problem(call(follow, { turn }, other.id, "u2"))).toEqual([404, "not_found"]);
+  expect(await problem(read(other.id, turn, "u2"))).toEqual([404, "not_found"]);
   expect((await list(new Request("https://chat.test"), { params: Promise.resolve({}) })).status).toBe(401);
 });
 
 test("reading that breaks off goes on with no event lost or repeated", async () => {
-  const { id, turn } = await data(call(begin, { text: "greet people", repo: "elixpo/demo" }));
+  const { id, turn } = await waiting("greet people");
   let parts: Part[] = [];
   const seen: AgentEvent["type"][] = [];
   let rounds = 0;
@@ -260,17 +272,35 @@ test("reading that breaks off goes on with no event lost or repeated", async () 
 
 test("two pages can follow the same turn", async () => {
   const { id, turn } = await data(call(begin, { text: "greet people", repo: "elixpo/demo" }));
-  const [one, two] = await Promise.all(
-    [call(follow, { turn }, id), call(follow, { turn }, id)].map(async (r) => eventsOf(await r)),
-  );
+  const [one, two] = await Promise.all([read(id, turn), read(id, turn)].map(async (r) => eventsOf(await r)));
   expect(fold(one)).toEqual(fold(two));
   expect(one.at(-1)?.type).toBe("result");
   expect(two.at(-1)?.type).toBe("result");
 }, 20_000);
 
+test("closing the page does not stop a turn, and any page can join it", async () => {
+  const { id, turn } = await data(call(begin, { text: "greet people", repo: "elixpo/demo" }));
+  const reader = (await read(id, turn)).body!.getReader();
+  await reader.read();
+  await reader.cancel();
+  await vi.waitFor(async () => expect((await view(id)).session.status).toBe("working"), { timeout: 10_000 });
+  const parts = fold(await eventsOf(await read(id, turn)));
+  expect(parts).toEqual((await view(id)).turns[0].parts);
+  expect(await problem(read(id, turn))).toEqual([410, "ended"]);
+}, 20_000);
+
+test("deleting a session while it starts leaves no sandbox", async () => {
+  const { id } = await data(call(begin, { text: "a slow job", repo: "elixpo/demo" }));
+  await vi.waitFor(() => expect(world.sql.prepare("SELECT remote_id FROM sandboxes").get()).toBeTruthy());
+  expect((await call(remove, undefined, id)).status).toBe(204);
+  await Promise.all(world.waiting);
+  expect(world.sql.prepare("SELECT COUNT(*) AS n FROM sandboxes").get()).toEqual({ n: 0 });
+  expect(mock.sandboxes.machines.has(mock.sandboxes.made.at(-1).id)).toBe(false);
+}, 20_000);
+
 test("stop ends Crumb and what it runs", async () => {
   const { id, turn } = await data(call(begin, { text: "a slow job", repo: "elixpo/demo" }));
-  const reading = call(follow, { turn }, id).then(eventsOf);
+  const reading = read(id, turn).then(eventsOf);
   await vi.waitFor(async () => expect((await view(id)).session.status).toBe("working"), { timeout: 10_000 });
   expect(await problem(call(say, { text: "more" }, id))).toEqual([409, "too_many_working"]);
   expect((await call(halt, undefined, id)).status).toBe(202);
@@ -286,7 +316,7 @@ test("stop ends Crumb and what it runs", async () => {
 }, 30_000);
 
 test("a turn nobody follows is ended by the sweep once its time is up", async () => {
-  const { id, turn } = await data(call(begin, { text: "a slow job", repo: "elixpo/demo" }));
+  const { id, turn } = await waiting("a slow job");
   await codeTurn(turn, () => {}, { looks: 2, wait: 0 });
   world.sql.prepare("UPDATE code_turns SET deadline = 1, followed_at = 1, claimed_at = 1, created_at = 1").run();
   const run = () =>
@@ -298,11 +328,11 @@ test("a turn nobody follows is ended by the sweep once its time is up", async ()
 }, 30_000);
 
 test("the credit limit of one request ends it with a reason", async () => {
-  const { id, turn } = await data(call(begin, { text: "greet people", repo: "elixpo/demo" }));
+  const { id, turn } = await waiting("greet people");
   world.sql.exec(
     "CREATE TRIGGER tight AFTER INSERT ON gateway_tokens BEGIN UPDATE gateway_tokens SET max_credits = 0; END",
   );
-  await eventsOf(await call(follow, { turn }, id));
+  await eventsOf(await read(id, turn));
   expect((await view(id)).turns[0]).toMatchObject({ finish: "limit", code: "credit_limit" });
 });
 
@@ -413,7 +443,6 @@ test("the plan sets how many sessions work and are kept, and which models", asyn
     "upgrade_required",
   ]);
   expect(await problem(call(begin, { text: "x", model: "nobody/none" }))).toEqual([400, "bad_model"]);
-  expect(await problem(call(begin, { text: "x", mode: "yolo" }))).toEqual([400, "bad_mode"]);
   expect(await problem(call(begin, { text: "" }))).toEqual([400, "bad_request"]);
   const { id } = await data(call(begin, { text: "one" }));
   expect(await problem(call(begin, { text: "two" }))).toEqual([409, "too_many_working"]);

@@ -11,7 +11,6 @@ CREATE TABLE code_sessions (
   local_base      TEXT,                       -- the same point in the sandbox's own repository
   pack            TEXT NOT NULL,
   model           TEXT NOT NULL DEFAULT '',
-  mode            TEXT NOT NULL,              -- Crumb's approval mode
   state           TEXT NOT NULL CHECK (state IN ('new', 'ready', 'ended')),
   crumb_session   TEXT,
   files           TEXT NOT NULL DEFAULT '[]', -- JSON list of changed files

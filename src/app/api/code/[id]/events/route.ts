@@ -1,41 +1,26 @@
-import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { AgentEvent } from "@/lib/agent/events";
+import { codeRooms } from "@/lib/code/rooms";
 import { getTurn, requireSession } from "@/lib/code/sessions";
-import { codeTurn } from "@/lib/code/turn";
-import { HttpError, rateLimit, readJson, withUser } from "@/lib/server/http";
+import { HttpError, rateLimit, withUser } from "@/lib/server/http";
 
 /**
- * Follows a turn as newline-delimited events. A stream that ends without a
- * `result` is asked for again: it opens with everything so far.
+ * Follows a turn as newline-delimited events. It opens with everything so far,
+ * so a page that lost its connection just asks again.
  */
-export const POST = withUser<{ id: string }>(async (request, user, { id }) => {
+export const GET = withUser<{ id: string }>(async (request, user, { id }) => {
   await requireSession(user.id, id);
   await rateLimit(`code-follow:${user.id}`, 90, 60);
-  const { turn: turnId } = await readJson<{ turn?: unknown }>(request);
-  const turn = typeof turnId === "string" ? await getTurn(turnId) : null;
+  const turn = await getTurn(new URL(request.url).searchParams.get("turn") ?? "");
   if (!turn || turn.session_id !== id) throw new HttpError(404, "That request was not found.", "not_found");
-
-  const encoder = new TextEncoder();
-  const controller = new AbortController();
-  const { ctx } = await getCloudflareContext({ async: true });
-  const stream = new ReadableStream<Uint8Array>({
-    start(sink) {
-      const emit = (event: AgentEvent) => {
-        if (!controller.signal.aborted) sink.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-      };
-      const done = codeTurn(turn.id, emit, { signal: controller.signal })
-        .catch((error) => console.error("Following a code turn failed", error))
-        .finally(() => {
-          if (!controller.signal.aborted) sink.close();
-        });
-      // A sandbox being set up is finished also when the page has been closed.
-      ctx.waitUntil(done);
-    },
-    cancel() {
-      controller.abort();
-    },
-  });
+  if (turn.state === "done") throw new HttpError(410, "This request has ended.", "ended");
+  const rooms = await codeRooms();
+  await rooms.start(turn.id);
+  const stream = await rooms.read(turn.id);
+  if (!stream) throw new HttpError(503, "The request is about to start.", "starting");
   return new Response(stream, {
-    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 });

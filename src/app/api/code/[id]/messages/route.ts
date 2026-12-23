@@ -1,4 +1,5 @@
 import { getPlan } from "@/lib/billing/usage";
+import { startSoon } from "@/lib/code/rooms";
 import { addTurn, checkChoice, checkRoom, requireOn, requireSession } from "@/lib/code/sessions";
 import { ended } from "@/lib/code/turn";
 import { json, rateLimit, readJson, text, withUser } from "@/lib/server/http";
@@ -14,5 +15,7 @@ export const POST = withUser<{ id: string }>(async (request, user, { id }) => {
   const plan = await getPlan(user.id);
   const choice = checkChoice(plan, raw);
   await checkRoom(user.id, plan, false);
-  return json({ turn: await addTurn(session, task, choice) }, { status: 201 });
+  const turn = await addTurn(session, task, choice);
+  await startSoon(turn);
+  return json({ turn }, { status: 201 });
 });

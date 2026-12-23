@@ -1,6 +1,7 @@
 import { getPlan } from "@/lib/billing/usage";
 import { isPrivate, parseRepo } from "@/lib/code/github";
 import { openNew } from "@/lib/code/machine";
+import { startSoon } from "@/lib/code/rooms";
 import { UPLOAD } from "@/lib/code/scripts";
 import {
   addTurn,
@@ -55,6 +56,7 @@ export const POST = withUser(async (request, user) => {
   try {
     if (zip) await writeFile((await openNew({ id, user_id: user.id })).machine, UPLOAD, zip);
     const turn = await addTurn({ id, user_id: user.id }, task, choice);
+    await startSoon(turn);
     return json({ id, turn }, { status: 201 });
   } catch (error) {
     await deleteSession(await requireSession(user.id, id));

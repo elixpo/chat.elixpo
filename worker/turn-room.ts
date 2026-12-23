@@ -7,6 +7,8 @@ type App = (request: Request, env: CloudflareEnv, ctx: ExecutionContext) => Prom
 const HEARTBEAT_MS = 20_000;
 /** Events are written down this often, so a restart loses no more than this. */
 const SAVE_MS = 2000;
+/** How long to wait after a round of a code turn failed, doubled each time. */
+const CODE_RETRY_MS = 2000;
 /** How long a finished turn can still be read. */
 const KEEP_MS = 5 * 60_000;
 
@@ -35,12 +37,17 @@ export const turnRoom = (app: App) =>
       const url = new URL(request.url);
       if (url.pathname === "/start") {
         const run = url.searchParams.get("run") ?? "";
+        if (url.searchParams.has("code")) return this.startCode(run);
         if (await this.state.storage.get("run")) return new Response(null, { status: 409 });
         this.turn = new LiveTurn();
         await this.state.storage.put("run", run);
         await this.state.storage.setAlarm(Date.now() + HEARTBEAT_MS);
         this.state.waitUntil(this.work(run, this.turn));
         return new Response(null, { status: 202 });
+      }
+      if (await this.state.storage.get("code")) {
+        const code = this.codeTurn();
+        return new Response(code.read(code.snapshot));
       }
       const turn = this.turn ?? (await this.recover());
       if (!turn) return new Response(null, { status: 404 });
@@ -49,6 +56,59 @@ export const turnRoom = (app: App) =>
         return new Response(null, { status: 204 });
       }
       return new Response(turn.read(Number(url.searchParams.get("from")) || 0));
+    }
+
+    /**
+     * A code turn is worked on by the alarm, one round at a time. Each round is a new call with
+     * limits of its own, and Cloudflare repeats an alarm that a restart cut off. The next round
+     * reads on from what the last one saved, so nothing is kept here but the name of the turn.
+     */
+    async startCode(run: string): Promise<Response> {
+      if (!(await this.state.storage.get("code")) || (await this.state.storage.get("ended"))) {
+        await this.state.storage.delete("ended");
+        await this.state.storage.put({ run, code: true });
+        this.turn = null;
+        await this.state.storage.setAlarm(Date.now());
+      } else if ((await this.state.storage.getAlarm()) === null) await this.state.storage.setAlarm(Date.now() + 1000);
+      return new Response(null, { status: 202 });
+    }
+
+    codeTurn(): LiveTurn {
+      this.turn ??= new LiveTurn();
+      return this.turn;
+    }
+
+    async codeRound() {
+      const turn = this.codeTurn();
+      const run = (await this.state.storage.get<string>("run")) ?? "";
+      let failed = 0;
+      const before = turn.lines.length;
+      try {
+        const context = {
+          waitUntil: (work: Promise<unknown>) => this.state.waitUntil(work),
+          passThroughOnException() {},
+          props: {},
+        } as unknown as ExecutionContext;
+        const base = this.env.APP_URL ?? "https://chat.elixpo.com";
+        const request = new Request(`${base}/api/code/turns/${encodeURIComponent(run)}/round`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${this.env.CRON_SECRET ?? ""}` },
+        });
+        const response = await app(request, this.env, context);
+        if (!response.ok || !response.body) throw new Error(`The round did not start: HTTP ${response.status}`);
+        await turn.follow(response.body);
+      } catch (error) {
+        console.error("Code round failed", error);
+        failed = ((await this.state.storage.get<number>("failures")) ?? 0) + 1;
+      }
+      await this.state.storage.put("failures", failed);
+      // A round without a single event means that the session was deleted.
+      if (turn.complete || (!failed && turn.lines.length === before)) {
+        await this.state.storage.put("ended", Date.now());
+        await this.state.storage.setAlarm(Date.now() + KEEP_MS);
+        turn.end();
+      } else
+        await this.state.storage.setAlarm(Date.now() + (failed ? Math.min(300_000, CODE_RETRY_MS * 2 ** failed) : 0));
     }
 
     async work(run: string, turn: LiveTurn) {
@@ -112,7 +172,8 @@ export const turnRoom = (app: App) =>
         await this.state.storage.deleteAll();
         this.turn = null;
         this.saved = 0;
-      } else if (this.turn) await this.state.storage.setAlarm(Date.now() + HEARTBEAT_MS);
+      } else if (await this.state.storage.get("code")) await this.codeRound();
+      else if (this.turn) await this.state.storage.setAlarm(Date.now() + HEARTBEAT_MS);
       else await this.recover();
     }
   };

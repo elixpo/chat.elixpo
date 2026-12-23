@@ -6,6 +6,7 @@ import { build } from "esbuild";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { unstable_splitSqlQuery } from "wrangler";
+import { type AgentEvent, applyEvent, type Part, partsToText } from "@/lib/agent/events";
 import { files } from "./d1";
 
 const folder = mkdtempSync(join(tmpdir(), "turn-room-"));
@@ -20,6 +21,7 @@ const launch = () =>
       compatibilityFlags: ["nodejs_compat"],
       durableObjects: { TURNS: { className: "TurnRoom", useSQLite: true } },
       d1Databases: ["DB"],
+      bindings: { CRON_SECRET: "cron" },
     }),
     resourcePersistencePath: folder,
   });
@@ -115,3 +117,30 @@ test("after a restart the turn says it was interrupted and keeps its text", asyn
   expect(kept.status).toBe("failed");
   expect(kept.content).toMatch(/^0 1 2/);
 }, 40_000);
+
+const words = (text: string) =>
+  partsToText(
+    text
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as AgentEvent)
+      .reduce<Part[]>(applyEvent, []),
+  );
+const THIRTY = Array.from({ length: 30 }, (_, n) => n).join(" ");
+
+test("a code turn goes on through its rounds and through a restart", async () => {
+  const db = await worker.getD1Database("DB");
+  await db.prepare("CREATE TABLE rounds (id TEXT PRIMARY KEY, n INTEGER NOT NULL)").run();
+  await db.prepare("INSERT INTO rounds VALUES ('calm', 0), ('cut', 0)").run();
+  expect((await call("calm/start?code=1&run=calm", "POST")).status).toBe(202);
+  // Asked again, it goes on as before.
+  expect((await call("calm/start?code=1&run=calm", "POST")).status).toBe(202);
+  expect(words(await (await call("calm/events?from=snapshot")).text())).toBe(THIRTY);
+
+  await call("cut/start?code=1&run=cut", "POST");
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  await worker.dispose();
+  worker = launch();
+  await call("cut/start?code=1&run=cut", "POST");
+  expect(words(await (await call("cut/events?from=snapshot")).text())).toBe(THIRTY);
+}, 60_000);

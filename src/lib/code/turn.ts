@@ -36,6 +36,8 @@ export interface FollowOptions {
   looks?: number;
   /** Seconds one look may wait for news. */
   wait?: number;
+  /** The time to return at, for the same reason. */
+  until?: number;
 }
 
 /** Hosts that Crumb and the commands it runs may reach. */
@@ -107,7 +109,7 @@ const progressOf = (turn: CodeTurn): Progress => ({
  * that ended; without it there is more to follow.
  */
 export async function codeTurn(turnId: string, emit: Emit, options: FollowOptions = {}): Promise<void> {
-  const { signal, looks = 200 } = options;
+  const { signal, looks = 200, until = Number.POSITIVE_INFINITY } = options;
   let turn = await getTurn(turnId);
   if (!turn) return;
   const session = await loadSession(turn.session_id);
@@ -115,7 +117,7 @@ export async function codeTurn(turnId: string, emit: Emit, options: FollowOption
   emit({ type: "started", conversation_id: session.id, run_id: turn.id, model: turn.model, pack: session.pack });
   emit({ type: "resumed", parts: JSON.parse(turn.parts) as Part[] });
 
-  for (let look = 0; look < looks && !signal?.aborted; ) {
+  for (let look = 0; look < looks && !signal?.aborted && Date.now() < until; ) {
     if (turn.state === "done") {
       emit({ type: "resumed", parts: JSON.parse(turn.parts) as Part[] });
       emit({ type: "usage", input_tokens: 0, output_tokens: 0, credits: turn.credits });
@@ -194,18 +196,31 @@ async function start(turn: CodeTurn, emit: Emit): Promise<void> {
     await writeFile(machine, scripts.requestFile(turn.id), turn.request);
     const launched = await run(
       machine,
-      scripts.launch(turn.id, { model: turn.model, mode: session.mode, resume: session.crumb_session, seconds }),
+      scripts.launch(turn.id, { model: turn.model, resume: session.crumb_session, seconds }),
       // The key is in the environment of this one process, and on no disk.
-      { timeoutMs: 30_000, envs: { CRUMB_EXEC_BASE_URL: `${appUrl}${GATEWAY_PATH}`, CRUMB_EXEC_API_KEY: token } },
+      {
+        timeoutMs: 30_000,
+        envs: {
+          CRUMB_EXEC_BASE_URL: `${appUrl}${GATEWAY_PATH}`,
+          CRUMB_EXEC_API_KEY: token,
+          CRUMB_EXEC_PROTOCOL: "openai_completions",
+        },
+      },
     );
     if (launched.exitCode !== 0) throw new HttpError(502, "Crumb could not be started. Try again.", "setup_failed");
     const now = Date.now();
-    await db
+    const { meta } = await db
       .prepare(
         "UPDATE code_turns SET state = 'running', started_at = ?1, followed_at = ?1, deadline = ?2 WHERE id = ?3 AND state = 'starting'",
       )
       .bind(now, now + (seconds + 30) * 1000, turn.id)
       .run();
+    if (!meta.changes && !(await loadSession(session.id))) {
+      // The session was deleted meanwhile, and nothing else knows of its sandbox.
+      const row = await sandboxOf(session);
+      if (row) await discard(row, turn.id);
+      return;
+    }
     // Asked to stop while it was being started.
     if (await stopped(turn)) await run(machine, scripts.stop(turn.id), { timeoutMs: 20_000 });
   } catch (error) {
@@ -262,7 +277,7 @@ async function prepare(session: CodeSession, turn: CodeTurn, machine: Machine, e
 
 /** Reads events until Crumb ends or the caller leaves. Returns how often it looked. */
 async function follow(turn: CodeTurn, emit: Emit, looks: number, options: FollowOptions): Promise<number> {
-  const { signal, wait = WAIT_SECONDS } = options;
+  const { signal, wait = WAIT_SECONDS, until = Number.POSITIVE_INFINITY } = options;
   const db = await getDb();
   const sandbox = await sandboxOf({ id: turn.session_id });
   let progress = progressOf(turn);
@@ -293,7 +308,7 @@ async function follow(turn: CodeTurn, emit: Emit, looks: number, options: Follow
     emit({ type: "usage", input_tokens: 0, output_tokens: 0, credits: await spentOn(turn.id) });
   };
 
-  while (looked < looks && !signal?.aborted) {
+  while (looked < looks && !signal?.aborted && Date.now() < until) {
     looked++;
     try {
       if (!sandbox?.remote_id) throw new SandboxError(404);

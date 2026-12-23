@@ -9,7 +9,6 @@ import { discard, findSandbox, type SandboxRow } from "@/lib/sandbox/lifecycle";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import type { Outcome } from "./crumb-events";
-import { isMode, type Mode } from "./modes";
 
 export interface ChangedFile {
   path: string;
@@ -31,7 +30,6 @@ export interface CodeSession {
   local_base: string | null;
   pack: PackId;
   model: string;
-  mode: Mode;
   state: "new" | "ready" | "ended";
   crumb_session: string | null;
   files: string;
@@ -78,7 +76,6 @@ export interface SessionView {
   branch: string | null;
   pack: PackId;
   model: string;
-  mode: Mode;
   status: Status;
   files: ChangedFile[];
   pushedBranch: string | null;
@@ -109,7 +106,7 @@ type Listed = Omit<CodeSession, "patch"> & {
   awake: number | null;
 };
 
-const LISTED = `SELECT s.id, s.user_id, s.title, s.source, s.repo, s.private, s.branch, s.pack, s.model, s.mode, s.state,
+const LISTED = `SELECT s.id, s.user_id, s.title, s.source, s.repo, s.private, s.branch, s.pack, s.model, s.state,
     s.files, s.pushed_branch, s.pull_url, s.created_at, s.updated_at,
     (SELECT COALESCE(SUM(credits), 0) FROM code_turns t WHERE t.session_id = s.id) AS credits,
     (SELECT state FROM code_turns t WHERE t.session_id = s.id AND t.state <> 'done') AS open,
@@ -136,7 +133,6 @@ function viewOf(row: Listed): SessionView {
     branch: row.branch,
     pack: row.pack,
     model: row.model,
-    mode: row.mode,
     status,
     files: JSON.parse(row.files) as ChangedFile[],
     pushedBranch: row.pushed_branch,
@@ -209,11 +205,10 @@ type Person = Awaited<ReturnType<typeof getPlan>>;
 export interface Choice {
   pack: PackId;
   model: string;
-  mode: Mode;
 }
 
-/** Checks the model and mode a person picked against their plan. */
-export function checkChoice(plan: Person, raw: { pack?: unknown; model?: unknown; mode?: unknown }): Choice {
+/** Checks the model a person picked against their plan. */
+export function checkChoice(plan: Person, raw: { pack?: unknown; model?: unknown }): Choice {
   const model = raw.model ? CHAT_MODELS.find((item) => item.id === raw.model) : undefined;
   if (raw.model && !model) throw new HttpError(400, "Choose a model from the list.", "bad_model");
   const pack = model?.pack ?? raw.pack ?? "balanced";
@@ -223,9 +218,7 @@ export function checkChoice(plan: Person, raw: { pack?: unknown; model?: unknown
   if (!plan.packs.includes(pack as PackId)) {
     throw new HttpError(402, "That model needs a higher plan.", "upgrade_required");
   }
-  const mode = raw.mode ?? "full-access";
-  if (!isMode(mode)) throw new HttpError(400, "Choose how Crumb may work.", "bad_mode");
-  return { pack: pack as PackId, model: model?.id ?? "", mode };
+  return { pack: pack as PackId, model: model?.id ?? "" };
 }
 
 /** Refuses a request that the plan or the credits left cannot cover. */
@@ -261,8 +254,8 @@ export async function createSession(input: {
   const now = Date.now();
   await (await getDb())
     .prepare(
-      `INSERT INTO code_sessions (id, user_id, title, source, repo, private, branch, pack, model, mode, state, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`,
+      `INSERT INTO code_sessions (id, user_id, title, source, repo, private, branch, pack, model, state, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`,
     )
     .bind(
       id,
@@ -274,7 +267,6 @@ export async function createSession(input: {
       input.branch ?? null,
       input.choice.pack,
       input.choice.model,
-      input.choice.mode,
       now,
       now,
     )
@@ -297,8 +289,8 @@ export async function addTurn(session: Pick<CodeSession, "id" | "user_id">, requ
         )
         .bind(id, session.id, session.user_id, request, model.id, now),
       db
-        .prepare("UPDATE code_sessions SET pack = ?, model = ?, mode = ?, updated_at = ? WHERE id = ?")
-        .bind(choice.pack, choice.model, choice.mode, now, session.id),
+        .prepare("UPDATE code_sessions SET pack = ?, model = ?, updated_at = ? WHERE id = ?")
+        .bind(choice.pack, choice.model, now, session.id),
     ]);
   } catch (error) {
     if (String(error).includes("UNIQUE")) {

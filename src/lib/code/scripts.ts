@@ -78,10 +78,11 @@ export const requestFile = (turn: string) => `${folder(turn)}/request`;
  * to a file and its exit code to another, so anyone can pick up reading later.
  * Starting the same turn twice does nothing the second time.
  */
-export function launch(turn: string, options: { model: string; mode: string; resume: string | null; seconds: number }) {
+export function launch(turn: string, options: { model: string; resume: string | null; seconds: number }) {
+  // Crumb v1.9.0 cannot ask anyone here, so the other modes only refuse what they should ask about.
   const crumb = [
     `timeout -k 10 ${options.seconds} "$HOME/.elixpo/bin/crumb" exec --stream-json`,
-    `--approvals ${quote(options.mode)} --model ${quote(`exec/${options.model}`)}`,
+    `--approvals full-access --model ${quote(`exec/${options.model}`)}`,
     options.resume ? `--resume ${quote(options.resume)}` : "",
     `-- "$(cat "$d/request")" >"$d/events" 2>"$d/errors"`,
   ].join(" ");
