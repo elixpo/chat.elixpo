@@ -1,12 +1,14 @@
 import { cookie } from "@/lib/auth/session";
 import { cleanTools } from "@/lib/connectors";
 import { BLOG_SCOPES, blogsApi, blogsBase } from "@/lib/connectors/blogs";
+import { DIRECTORY } from "@/lib/connectors/directory";
 import { McpClient, NeedsSignIn } from "@/lib/connectors/mcp";
 import { discover, secureUrl, startOAuth } from "@/lib/connectors/oauth";
 import { openCanvas, parseSketchConfig } from "@/lib/connectors/sketch";
 import {
   type ConnectorRow,
   connectorKey,
+  getConnector,
   listConnectors,
   type RemoteTool,
   saveConnector,
@@ -20,6 +22,9 @@ const view = (row: ConnectorRow) => ({
   name: row.name,
   address: row.kind === "sketch" ? "sketch.elixpo.com" : new URL(row.address).host,
   enabled: Boolean(row.enabled),
+  broken: Boolean(row.broken),
+  directory: DIRECTORY.find((app) => app.address === row.address)?.name ?? null,
+  rules: JSON.parse(row.rules),
   tools: (JSON.parse(row.tools) as RemoteTool[]).map(({ name, annotations }) => ({
     name,
     reads: annotations?.readOnlyHint === true,
@@ -86,11 +91,15 @@ export const POST = withUser(async (request, user) => {
   }
 
   if (body.kind !== "mcp") throw new HttpError(400, "Choose an app to connect.", "bad_request");
-  const address = secureUrl(text(body.address, "Address", 2000));
+  // Signing in again to an app that is already here keeps its address, name and rules.
+  const again = body.id === undefined ? null : await getConnector(userId, text(body.id, "Id", 100));
+  if (again && again.kind !== "mcp") throw new HttpError(400, "Choose an app to connect.", "bad_request");
+  const address = again?.address ?? secureUrl(text(body.address, "Address", 2000));
   const client = new McpClient(address, token || undefined, AbortSignal.timeout(30_000));
-  let name = text(body.name, "Name", 40, false);
+  let name = again?.name ?? text(body.name, "Name", 40, false);
   try {
-    name ||= (await client.connect()).name || new URL(address).hostname;
+    const server = await client.connect();
+    name ||= server.name || new URL(address).hostname;
     const tools = cleanTools(await client.listTools());
     if (!tools.length) throw new HttpError(400, "This server has no tools that can be used here.", "no_tools");
     const secret = token ? ({ type: "token", token } as const) : ({ type: "none" } as const);
