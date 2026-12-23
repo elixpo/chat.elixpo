@@ -19,6 +19,8 @@ interface CloudflareEnv {
   ELIXPO_PAY_CREDITS_WEBHOOK_SECRET?: string;
   MAILS_SIGNING_SECRET?: string;
   MAILS_WELCOME_URL?: string;
+  /** Optional. Without it, scheduled tasks do not offer an email. */
+  MAILS_TASK_URL?: string;
   /** Encrypts connected apps. Falls back to the Cloudinary connection key. */
   CONNECTOR_ENCRYPTION_KEY?: string;
   LIXBLOGS_BASE_URL?: string;
