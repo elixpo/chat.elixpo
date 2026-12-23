@@ -11,7 +11,7 @@ A person connects apps in Settings, under Connected apps. Their tools are then o
 ## Rules
 
 - A tool that only reads runs at once. For an MCP server, that is a tool it marks with `readOnlyHint`. Every other tool asks first.
-- The answers are "once", "always in this chat" and "no". No answer within five minutes, or closing the page, counts as no.
+- The answers are "once", "always in this chat" and "no". No answer within five minutes counts as no. The page can be closed meanwhile: the question is there again when the chat is opened. A scheduled task has nobody to ask, so the answer is always no.
 - Publishing a post, and changing one that is already public, ask every time.
 - Posts are saved with the version that was read, so a change made elsewhere is not lost.
 - A post with blocks the Markdown converter cannot write is not rewritten. The person gets the text to paste.
