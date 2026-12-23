@@ -74,10 +74,10 @@ export const signOut = () =>
 
 /** Credits left today. Quiet until most of them are gone, then it offers more. */
 function Credits({ plan }: { plan: PlanId }) {
-  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
+  const [usage, setUsage] = useState<{ used: number; limit: number; extra: number } | null>(null);
   useEffect(() => {
     const load = () =>
-      api<{ used: number; limit: number }>("/api/usage")
+      api<{ used: number; limit: number; extra: number }>("/api/usage")
         .then(setUsage)
         .catch(() => {});
     load();
@@ -87,14 +87,15 @@ function Credits({ plan }: { plan: PlanId }) {
   if (!usage) return null;
   const left = Math.max(0, usage.limit - usage.used);
   return (
-    <Link className="side-credits" href="/settings?section=plan" data-low={left <= usage.limit * 0.2}>
+    <Link className="side-credits" href="/settings?section=plan" data-low={left + usage.extra <= usage.limit * 0.2}>
       <span>
         <strong>{left.toLocaleString()}</strong> of {usage.limit.toLocaleString()} credits left today
       </span>
       <span className="meter" aria-hidden="true">
         <i style={{ width: `${(left / usage.limit) * 100}%` }} />
       </span>
-      {plan === "free" && <span className="side-upgrade">Get more with Plus</span>}
+      {usage.extra > 0 && <span>{usage.extra.toLocaleString()} extra credits</span>}
+      {plan === "free" && !usage.extra && <span className="side-upgrade">Get more with Plus</span>}
     </Link>
   );
 }

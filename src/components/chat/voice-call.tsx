@@ -269,9 +269,7 @@ export function VoiceCall({
 
   return (
     <section className="call" aria-label="Voice call">
-      <p className="call-left">
-        {left !== null && !ended ? `${Math.floor(left).toLocaleString()} credits left today` : ""}
-      </p>
+      <p className="call-left">{left !== null && !ended ? `${Math.floor(left).toLocaleString()} credits left` : ""}</p>
       <div className="call-stage">
         <div className="call-orb" ref={orb} data-phase={phase}>
           <img src="/chat.elixpo.png" alt="" width={150} height={150} />
@@ -298,8 +296,8 @@ export function VoiceCall({
             Back to the chat
           </button>
           {ended.reason === "credits" && (
-            <Link className="btn" href="/pricing">
-              See plans
+            <Link className="btn" href="/settings?section=plan">
+              Get more credits
             </Link>
           )}
         </div>

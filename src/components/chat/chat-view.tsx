@@ -219,7 +219,11 @@ export function ChatView({
             {agent.error && (
               <div className="notice" role="alert">
                 <span>{agent.error.message}</span>
-                {agent.error.code === "out_of_credits" || agent.error.code === "upgrade_required" ? (
+                {agent.error.code === "out_of_credits" ? (
+                  <Link className="btn btn-small" href="/settings?section=plan">
+                    Get more credits
+                  </Link>
+                ) : agent.error.code === "upgrade_required" ? (
                   <Link className="btn btn-small" href="/pricing">
                     See plans
                   </Link>

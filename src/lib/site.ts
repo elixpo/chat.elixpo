@@ -128,11 +128,15 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
       },
       {
         q: "When do my credits refill?",
-        a: "At midnight UTC, every day. Credits you did not use do not carry over.",
+        a: "At midnight UTC, every day. Daily credits you did not use do not carry over.",
+      },
+      {
+        q: "What are extra credits?",
+        a: "Credits you buy once, on any plan. They are used after the daily ones run out, and they do not expire. They do not unlock the packs or video of a larger plan.",
       },
       {
         q: "What happens when I run out?",
-        a: "New messages stop until the refill, or until you move to a larger plan. Your chats and files stay where they are.",
+        a: "New messages stop until the refill. To go on at once, add extra credits or move to a larger plan. Your chats and files stay where they are.",
       },
       {
         q: "Can I stop a paid plan?",

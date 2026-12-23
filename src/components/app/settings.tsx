@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CreditPacks } from "@/components/site/plans";
 import { Avatar } from "@/components/ui/avatar";
 import { confirm } from "@/components/ui/confirm";
 import { Select } from "@/components/ui/menu";
@@ -50,7 +51,7 @@ const fail = (error: unknown) => {
 function sectionFromAddress(): Section {
   const query = new URLSearchParams(window.location.search);
   if (query.has("cloudinary")) return "storage";
-  if (query.has("upgraded")) return "plan";
+  if (query.has("upgraded") || query.has("credited")) return "plan";
   return SECTIONS.find((s) => s.id === query.get("section"))?.id ?? "general";
 }
 
@@ -364,6 +365,7 @@ interface Usage {
   plan: { id: keyof typeof PLANS; name: string; expiresAt: string | null };
   used: number;
   limit: number;
+  extra: number;
   history: { day: string; kind: string; credits: number }[];
 }
 const KIND_NAMES: Record<string, string> = {
@@ -381,8 +383,13 @@ function PlanAndUsage() {
   useEffect(() => {
     const load = () => api<Usage>("/api/usage").then(setUsage).catch(fail);
     load();
-    if (!new URLSearchParams(window.location.search).has("upgraded")) return;
-    toast.success("Payment received. Your plan updates in a moment.");
+    const query = new URLSearchParams(window.location.search);
+    if (!query.has("upgraded") && !query.has("credited")) return;
+    toast.success(
+      query.has("credited")
+        ? "Payment received. Your credits arrive in a moment."
+        : "Payment received. Your plan updates in a moment.",
+    );
     window.history.replaceState(null, "", "/settings?section=plan");
     // The plan changes when the payment webhook arrives, usually within seconds.
     const timer = setTimeout(load, 6000);
@@ -460,6 +467,13 @@ function PlanAndUsage() {
         >
           <i style={{ width: `${(left / usage.limit) * 100}%` }} />
         </div>
+      </section>
+      <section className="panel" id="extra">
+        <h2>Extra credits</h2>
+        <p className="big-number">
+          {usage.extra.toLocaleString()} <small>left. Used after the daily ones. They do not expire.</small>
+        </p>
+        <CreditPacks />
       </section>
       <section className="panel">
         <h2>Last 14 days</h2>

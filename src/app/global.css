@@ -707,6 +707,57 @@ textarea.input {
   border-top: 1px solid var(--line);
   font-size: 0.9rem;
 }
+.credit-packs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+}
+.credit-packs button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.credit-packs button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.credit-packs strong {
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.credit-packs span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.credit-packs b {
+  margin-top: 0.9rem;
+  color: var(--blue);
+}
+@media (max-width: 520px) {
+  .big-number small {
+    display: block;
+    margin-top: 0.5rem;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .credit-packs {
+    gap: 0.5rem;
+  }
+  .credit-packs button {
+    padding: 0.9rem 0.8rem;
+  }
+  .credit-packs strong {
+    font-size: 1.2rem;
+  }
+}
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);

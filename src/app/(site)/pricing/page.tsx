@@ -1,6 +1,6 @@
 import { Check, Minus } from "lucide-react";
 import { JsonLd, Questions } from "@/components/site/parts";
-import { Plans } from "@/components/site/plans";
+import { CreditPacks, Plans } from "@/components/site/plans";
 import { creditsFor, PLANS, type Plan, type Usage } from "@/lib/billing/plans";
 import { findModel } from "@/lib/models/catalog";
 import { type MediaTask, PACKS, VOICE_MODEL } from "@/lib/models/packs";
@@ -73,6 +73,16 @@ export default async function Page() {
       </header>
       <div className="page-body">
         <Plans />
+        <div className="with-aside page-block" id="extra">
+          <div>
+            <h2>Extra credits</h2>
+            <p className="muted">
+              For a busy day. Bought once, on any plan. They are used only after the daily credits, and they do not
+              expire.
+            </p>
+          </div>
+          <CreditPacks />
+        </div>
         <div className="with-aside page-block">
           <div>
             <h2>What a credit buys</h2>
