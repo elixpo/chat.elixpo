@@ -120,7 +120,7 @@ const Printed = ({ label, text }: { label: string; text: string }) => (
   </section>
 );
 
-function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
+function Steps({ steps, live, last }: { steps: Step[]; live: boolean; last: boolean }) {
   const tools = steps.filter((s) => s.type === "tool");
   const running = tools.find((s) => s.state === "running" || s.state === "asking");
   const asking = live ? tools.flatMap((s) => (s.state === "asking" && s.ask ? [s.ask] : [])) : [];
@@ -135,7 +135,7 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
     <>
       <details className="steps">
         <summary>
-          {live && (running || !tools.length) ? (
+          {live && (running || (last && !tools.length)) ? (
             <LoaderCircle className="spin" size={16} />
           ) : tools.length ? (
             <Check size={16} />
@@ -386,8 +386,9 @@ export function Message({
 
   return (
     <article className="turn" aria-label="Elixpo" aria-busy={live}>
-      {group(message.parts).map((part, index) => {
-        if (part.type === "steps") return <Steps key={`steps-${index}`} steps={part.steps} live={live} />;
+      {group(message.parts).map((part, index, all) => {
+        if (part.type === "steps")
+          return <Steps key={`steps-${index}`} steps={part.steps} live={live} last={index === all.length - 1} />;
         if (part.type === "text") return <Markdown key={`text-${index}`} text={part.text} />;
         if (part.type === "asset") return <AssetFigure key={part.asset.id} asset={part.asset} />;
         return <ArtifactCard key={part.artifact.id} artifact={part.artifact} onOpen={onOpenArtifact} />;
