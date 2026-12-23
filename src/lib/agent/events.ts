@@ -37,6 +37,8 @@ export interface Question {
 }
 
 export type AgentEvent =
+  /** Everything so far, for someone who joins a turn that is already running. */
+  | { type: "resumed"; parts: Part[] }
   | { type: "started"; conversation_id: string; run_id: string; model: string; pack: string }
   | { type: "text"; text: string }
   /** Crumb starts its last answer over, or replaces it. */
@@ -103,6 +105,8 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
           ? { ...part, state: event.success ? "done" : "failed", note: event.detail, ask: undefined }
           : part,
       );
+    case "resumed":
+      return event.parts;
     case "text_revised":
       return last?.type === "text" ? parts.slice(0, -1) : parts;
     case "text_corrected":
