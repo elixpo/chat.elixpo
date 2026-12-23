@@ -302,7 +302,12 @@ export function Studio({ start }: { start?: string }) {
             )}
             {recent?.slice(0, 5).map((item) => (
               <article key={item.id}>
-                <button type="button" className="gallery-open" onClick={() => setOpen(item)}>
+                <button
+                  type="button"
+                  className="gallery-open"
+                  aria-label={`Open ${item.prompt || item.name}`}
+                  onClick={() => setOpen(item)}
+                >
                   <Thumb item={item} />
                 </button>
               </article>
