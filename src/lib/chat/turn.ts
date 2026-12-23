@@ -15,6 +15,7 @@ import { modelsForPack } from "@/lib/models/registry";
 import { type AcceptedRun, acceptPlan, openRun, type StartRequest } from "@/lib/research/plan";
 import { endResearch } from "@/lib/research/settle";
 import { researchTurn } from "@/lib/research/turn";
+import { sandboxesOn } from "@/lib/sandbox/client";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
@@ -350,6 +351,7 @@ export async function runPrepared(runId: string): Promise<Response> {
         unattended: request.unattended,
         temporary: Boolean(conversation.temporary),
         creditsLeft: () => (request.creditLimit ? request.creditLimit - credits : Number.POSITIVE_INFINITY),
+        sandboxes: await sandboxesOn(),
         addCredits: (n) => {
           credits += n;
         },

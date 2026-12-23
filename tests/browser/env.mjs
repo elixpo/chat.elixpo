@@ -1,3 +1,5 @@
+import { RELEASE_PATH, RELEASE_SHA256 } from "../mock-sandbox.mjs";
+
 // Where the browser tests run. Set BROWSER_PORT to run two copies side by side.
 export const PORT = Number(process.env.BROWSER_PORT) || 3200;
 export const MOCK_PORT = PORT + 1000;
@@ -23,4 +25,9 @@ export const ENV = {
   CLOUDINARY_CONNECTION_ENCRYPTION_KEY: "local",
   CONNECTOR_ENCRYPTION_KEY: "local",
   LIXBLOGS_BASE_URL: mock,
+  SANDBOXES: "on",
+  SANDBOX_BASE_URL: mock,
+  CRUMB_RELEASE_URL: `${mock}${RELEASE_PATH}`,
+  CRUMB_RELEASE_SHA256: RELEASE_SHA256,
+  GITHUB_API_URL: `${mock}/github`,
 };

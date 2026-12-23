@@ -54,12 +54,18 @@ history, and that repository stays archived.
   can be read aloud, and you can dictate a message or share a conversation.
 - **🎙️ Talk to Lumi.** Call the assistant, interrupt it, and let it search while you speak. The
   call is saved as a chat.
+- **🔬 Research.** It shows a plan and the cost first, then writes a report and checks each cited
+  sentence against its source.
+- **🧑‍💻 Work on code.** Give [Crumb](https://github.com/elixpo/crumb.elixpo) a repository, a zip or an
+  empty folder. It works in a sandbox, and you review every change before opening a pull request.
+- **📚 Reuse skills, schedule tasks.** Write down how you like something done, or have a request
+  run every day, week or month.
 - **🎨 Make media.** Ask in a chat, or use the Studio for images and video with
   recipes and styles.
 - **🧩 Build artifacts.** Documents, pages and small apps open next to the chat, where you can
-  run, edit and download them.
+  run, edit, compare versions, download and publish them.
 - **🗂️ Keep work together.** Projects share files and instructions. The library holds everything
-  you made or attached.
+  you made or attached, and replies cite pages of PDF and Office files.
 - **🔌 Connect your apps.** Write for LixBlogs, draw on a LixSketch canvas, or add any remote MCP
   server. It asks before it changes anything.
 - **⚡ Choose the effort.** Four model packs: Quick, Balanced, Deep and Code. If a model fails,
@@ -178,9 +184,14 @@ flowchart LR
 | Studio, library and projects | `src/components/app`, `src/lib/studio` |
 | Model catalogue and packs | `src/lib/models` |
 | Plans and credits | `src/lib/billing` |
+| Code sessions and Python | `src/lib/code`, `src/lib/sandbox` |
+| Documents and research | `src/lib/documents`, `src/lib/research` |
+| Skills and published pages | `src/lib/skills`, `src/lib/publish` |
 | News, podcast and weather | `scripts/daily-shows.mjs`, `src/lib/shows.ts`, `src/lib/weather.ts` |
 
-- **In depth:** [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md) and
+- **In depth:** [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md),
+  [code sessions](docs/CODE_SESSIONS.md), [documents and research](docs/DOCUMENTS_AND_RESEARCH.md),
+  [publishing](docs/PUBLISHING.md) and
   [database migrations](migrations/README.md).
 - **Planning:** [feature comparison](docs/FEATURE_GAPS.md), [keys](docs/KEYS.md)
   and [going live](docs/LAUNCH.md).

@@ -16,6 +16,7 @@ const PAGES = [
   "/library",
   "/library/published",
   "/projects",
+  "/code",
   "/skills",
   "/tasks",
   "/settings",

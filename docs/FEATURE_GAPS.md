@@ -23,7 +23,8 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Dictation and read aloud | Yes | Yes | Yes |
 | Own file storage | No | No | Yes, Cloudinary |
 | Realtime voice | Yes | Yes | Yes. No camera |
-| Running code | Yes | Yes | Planned |
+| Running code | Yes | Yes | Yes, Python in a sandbox without internet |
+| Coding agent on a repository | Yes | Yes | Yes, with Crumb. Changes, patch, pull request. Not started from GitHub itself |
 | Connectors and MCP | Yes | Yes | Yes. Remote MCP servers, LixBlogs, LixSketch |
 | Skills | Yes | Yes | Yes, in the format Crumb uses |
 | Scheduled tasks | Yes | Yes | Yes |

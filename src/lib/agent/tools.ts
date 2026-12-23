@@ -19,6 +19,7 @@ import {
   makeVideo,
 } from "./media";
 import { complete, type ToolSchema, withFallback } from "./pollinations";
+import { pythonTool } from "./python";
 import { readPage } from "./web";
 
 export interface ToolContext extends MediaContext {
@@ -34,6 +35,8 @@ export interface ToolContext extends MediaContext {
    */
   knownUrls: Set<string>;
   addCredits: (credits: number) => void;
+  /** Whether programs can be run in a sandbox here. */
+  sandboxes?: boolean;
   /** Tools of the apps the person has connected. */
   connected?: Tool[];
   timeZone?: string;
@@ -49,6 +52,8 @@ export interface ToolResult {
   note?: string;
   sources?: Source[];
   events?: AgentEvent[];
+  /** What a program printed, shown in the step. */
+  printed?: string;
 }
 
 /** What the person is asked before a tool changes something outside this app. */
@@ -67,6 +72,8 @@ export interface Tool {
   /** Independent tools in one step run together; the rest run in order. */
   parallel: boolean;
   detail: (args: Args) => string;
+  /** The program about to run, shown in the step. */
+  code?: (args: Args) => string;
   /** Returns the question to ask before running, or null when none is needed. */
   asks?: (args: Args, ctx: ToolContext) => Promise<Ask | null>;
   available?: (ctx: ToolContext) => boolean;
@@ -369,7 +376,7 @@ export const TOOLS: Tool[] = [
 ];
 
 export const toolsFor = (ctx: ToolContext): Tool[] => [
-  ...TOOLS.filter((tool) => tool.available?.(ctx) ?? true),
+  ...[...TOOLS, pythonTool].filter((tool) => tool.available?.(ctx) ?? true),
   ...(ctx.connected ?? []),
 ];
 

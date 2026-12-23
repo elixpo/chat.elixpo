@@ -390,6 +390,7 @@ const KIND_NAMES: Record<string, string> = {
   video: "Video",
   audio: "Voice, speech and music",
   transcription: "Dictation",
+  sandbox: "Sandbox time",
 };
 
 function PlanAndUsage() {

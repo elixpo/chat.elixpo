@@ -9,7 +9,7 @@ CORS_ORIGIN = "https://chat.elixpo.com"
 APP_URL = "https://chat.elixpo.com"
 
 # The first line refreshes the model catalogue, the second runs scheduled tasks and
-# deletes old temporary chats. worker/index.ts maps each line to its route.
+# deletes old temporary chats, and tidies up sandboxes. worker/index.ts maps each line to its routes.
 [triggers]
 crons = ["17 */6 * * *", "*/5 * * * *"]
 

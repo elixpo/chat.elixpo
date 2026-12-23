@@ -5,6 +5,17 @@ import { handlePages } from "../../src/lib/publish/pages";
 import { MOCK_PORT, PORT } from "./env.mjs";
 import { accessible, expect, noSidewaysScroll, send, shot, test } from "./helpers";
 
+// A test that stopped halfway must not leave a public page behind for the next one.
+test.beforeEach(async ({ request, baseURL }) => {
+  const { published } = await (await request.get("/api/published")).json();
+  for (const { artifactId } of published) {
+    const response = await request.delete(`/api/artifacts/${artifactId}/publish`, {
+      headers: { Origin: baseURL as string },
+    });
+    expect(response.ok()).toBe(true);
+  }
+});
+
 const dark = (page: Page) => page.addInitScript(() => localStorage.setItem("theme", "dark"));
 
 async function ask(page: Page, text: string, title: string) {

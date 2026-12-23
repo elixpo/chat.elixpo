@@ -19,6 +19,7 @@ import {
   Search,
   Settings,
   Smile,
+  SquareTerminal,
   Trash2,
   WandSparkles,
 } from "lucide-react";
@@ -47,11 +48,15 @@ export interface Account {
   plan: PlanId;
   packs: PackId[];
   video: boolean;
+  /** Whether code sessions can be used here. */
+  code: boolean;
 }
 
 const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext);
 
+/** Shown when code sessions are switched on. */
+const CODE = { href: "/code", label: "Code", icon: SquareTerminal };
 const NAV = [
   { href: "/studio", label: "Studio", icon: WandSparkles },
   { href: "/library", label: "Library", icon: Images },
@@ -185,13 +190,14 @@ const NOTES: [path: string, pose: Pose, line: string][] = [
   ["/library", "camera", "I keep everything you make in here. Yes, even the seventh try at that logo."],
   ["/projects", "map", "Give each big idea its own room. Mine is mostly bamboo."],
   ["/skills", "wizard", "Teach me once and I will do it your way every time. No treats needed. Fine, one treat."],
+  ["/code", "terminal", "Crumb writes the code, you press merge. I supervise, mostly by nodding."],
   ["/tasks", "nap", "You sleep, I work. Then I sleep, and we do not talk about it."],
   ["/settings", "gear", "Turn whatever you like. I will put the loose screws back later."],
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const note = NOTES.find(([path]) => pathname === path || pathname.startsWith(`${path}/`));
+  const note = NOTES.find(([path]) => pathname === path || (path !== "/code" && pathname.startsWith(`${path}/`)));
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const [chats, setChats] = useState<Conversation[] | null>(null);
@@ -295,7 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Search size={18} /> <span>Search</span>
               <kbd>Ctrl K</kbd>
             </button>
-            {NAV.map(({ href, label, icon: Icon }) => (
+            {[...(account?.code ? [CODE] : []), ...NAV].map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 className="side-link"

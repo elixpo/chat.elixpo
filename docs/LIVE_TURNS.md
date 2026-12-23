@@ -9,7 +9,7 @@
 
 `/api/runs/<id>/start` has no session. It accepts the id of a prepared run once, and the id is not given to the browser before that.
 
-**When the work dies** (a deploy, a crash): events are written to the object's storage every 2 seconds. The next alarm, reader or message finds the run, marks it failed and keeps the text (`src/lib/chat/lost.ts`). The turn is not started again, because its tools may already have changed something.
+**When the work dies** (a deploy, a crash): events are written to the object's storage every 2 seconds. The next alarm, reader or message finds the run, marks it failed and keeps the text (`src/lib/chat/lost.ts`). The turn is not started again, because its tools may already have changed something. Code sessions do go on: [CODE_SESSIONS.md](CODE_SESSIONS.md).
 
 **Limits:** an alarm every 20 seconds keeps the object in memory. A finished turn can be read for 5 minutes, then the object empties itself; the answer is in D1.
 

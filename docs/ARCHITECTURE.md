@@ -14,7 +14,7 @@ graph LR
   W --> Y[Elixpo Pay]
   W --> M[Elixpo Mails]
   K[Cron, every 6 hours] -->|model catalogue| W
-  S[Cron, every 5 minutes] -->|scheduled tasks| W
+  S[Cron, every 5 minutes] -->|scheduled tasks, sandboxes| W
 ```
 
 ## A chat turn
@@ -52,9 +52,9 @@ Crumb is a Rust process that works in a real folder with a shell. A Worker has n
 | Lane | Runs | For |
 |---|---|---|
 | Edge (built) | The TypeScript harness in this repo | Chat, search, media, artifacts |
-| Workspace (planned) | `crumb exec --stream-json` in a sandbox | Repositories, running code, long tasks |
+| Workspace (built) | `crumb exec --stream-json` in a sandbox | Code sessions: repositories, running code, long tasks |
 
-Both speak the same events, so the interface does not change. The edge lane adds `id` on tool events, and `asset`, `artifact`, `sources` and `result` events. Crumb needs these before the workspace lane can be built. If the harness crate compiles to WebAssembly, the edge lane can use it directly.
+Both speak the same events, so the interface does not change. The edge lane adds `id` on tool events, and `asset`, `artifact`, `sources` and `result` events. `src/lib/code/crumb-events.ts` adds what Crumb does not send. See [CODE_SESSIONS.md](CODE_SESSIONS.md). If the harness crate compiles to WebAssembly, the edge lane can use it directly.
 
 ## Security
 

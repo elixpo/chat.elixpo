@@ -68,7 +68,7 @@ export const ELIXPO_APPS: (SiteLink & { text: string; with: string })[] = [
     label: "Crumb",
     note: "A coding agent in the terminal",
     text: "Reads and edits a codebase from your terminal, with your approval.",
-    with: "Shares its model routes with the packs in Chat.",
+    with: "Runs the code sessions here. Carry one on in your own terminal.",
   },
   {
     href: "https://research.elixpo.com",
@@ -117,6 +117,18 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
         a: "Yes. Connect LixBlogs, a LixSketch canvas or another app in Settings, under Connected apps. Before it changes anything there, it shows you what it will do and waits for your answer. Publishing asks every time.",
       },
       {
+        q: "What is a code session?",
+        a: "Give Crumb a GitHub repository, a zip or an empty folder and say what you want. It works in a sandbox while you follow the steps. You read the changes, then download them or open a pull request. Nothing reaches GitHub until you confirm it.",
+      },
+      {
+        q: "What is a skill?",
+        a: "Written instructions for something you do often. Write one under Skills, or start from one of ours. Chat uses it when a request fits, or when you type / and pick it. The same file works in Crumb.",
+      },
+      {
+        q: "Can it work while I am away?",
+        a: "Yes. Close the page and the answer goes on. Under Tasks you can also schedule a request for every day, week or month. A task cannot ask you anything, so steps that need approval are skipped.",
+      },
+      {
         q: "How do I talk to it?",
         a: "Press the round button in an empty message box and allow the microphone. Speak normally and interrupt whenever you like. The call is saved as a chat. To speak a message instead of typing it, press the microphone button.",
       },
@@ -128,7 +140,7 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "What is a credit?",
-        a: "A unit of model cost. A short reply uses one or two. Longer research, images and video use more. The pricing page lists typical costs.",
+        a: "A unit of model cost. A short reply uses one or two. Research reports, code sessions, images and video use more. The pricing page lists typical costs.",
       },
       {
         q: "When do my credits refill?",
@@ -154,7 +166,7 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "What can I attach?",
-        a: "Pictures, recordings, text and code, up to ten files in one message. You can also add something you made earlier from your library.",
+        a: "PDF, Word, Excel and PowerPoint files, pictures, recordings, text and code, up to ten files in one message. Replies about a document name the page they used. You can also add something you made earlier from your library.",
       },
       {
         q: "What happens to a very long paste?",
@@ -177,6 +189,14 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
       {
         q: "Who can see my chats?",
         a: "Only you, until you make a link. A shared link shows the messages, media and artifacts, but not the files you attached. You can turn it off at any time.",
+      },
+      {
+        q: "What is a temporary chat?",
+        a: "A chat that is not listed, uses no memory, and is deleted with its files when you leave.",
+      },
+      {
+        q: "What happens when I publish something?",
+        a: "The document or app gets its own address that anyone with the link can open. You can update it or take it back at any time. Search engines list it only if you switch that on.",
       },
       {
         q: "What does it remember about me?",

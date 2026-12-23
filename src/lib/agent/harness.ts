@@ -173,6 +173,8 @@ async function runTool(
     emit({ type: "tool_finished", id: call.id, name, success: false, detail: "Could not run" });
     return `Error: ${problem}`;
   }
+  const code = tool.code?.(args);
+  if (code) emit({ type: "tool_output", id: call.id, code });
   try {
     const ask = await tool.asks?.(args, context);
     if (ask && context.unattended) {
@@ -189,6 +191,7 @@ async function runTool(
     }
     const result = await tool.run(args, context);
     if (result.sources?.length) emit({ type: "sources", id: call.id, sources: result.sources });
+    if (result.printed !== undefined) emit({ type: "tool_output", id: call.id, output: result.printed });
     emit({ type: "tool_finished", id: call.id, name, success: true, detail: result.note });
     for (const event of result.events ?? []) emit(event);
     return result.output.slice(0, MAX_TOOL_OUTPUT);

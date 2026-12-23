@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { type ArtifactRef, type AssetRef, type Part, partsToText, type Question } from "@/lib/agent/events";
 import type { MessageView } from "@/lib/chat/db";
 import { api, message as errorText } from "@/lib/client";
+import { CRUMB_TOOLS } from "../code/labels";
 import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
@@ -43,6 +44,8 @@ const TOOL_LABELS: Record<string, string> = {
   update_artifact: "Updated the artifact",
   read_artifact: "Opened the artifact",
   remember: "Saved a memory",
+  run_python: "Ran Python",
+  ...CRUMB_TOOLS,
   load_skill: "Used a skill",
   read_skill_file: "Read a skill file",
   create_skill: "Saved a skill",
@@ -117,7 +120,14 @@ function Approval({ ask }: { ask: Question }) {
   );
 }
 
-function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
+const Printed = ({ label, text }: { label: string; text: string }) => (
+  // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard must reach it
+  <section className="step-code" data-kind={label.toLowerCase()} aria-label={label} tabIndex={0}>
+    {text}
+  </section>
+);
+
+function Steps({ steps, live, last }: { steps: Step[]; live: boolean; last: boolean }) {
   const tools = steps.filter((s) => s.type === "tool");
   const running = tools.find((s) => s.state === "running" || s.state === "asking");
   const asking = live ? tools.flatMap((s) => (s.state === "asking" && s.ask ? [s.ask] : [])) : [];
@@ -132,7 +142,7 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
     <>
       <details className="steps">
         <summary>
-          {live && (running || !tools.length) ? (
+          {live && (running || (last && !tools.length)) ? (
             <LoaderCircle className="spin" size={16} />
           ) : tools.length ? (
             <Check size={16} />
@@ -163,6 +173,8 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
                 <div>
                   {label(step)}
                   {step.detail && <p>{step.detail}</p>}
+                  {step.code && <Printed label="Code" text={step.code} />}
+                  {step.output && <Printed label="Output" text={step.output} />}
                   {step.state === "failed" && step.note && <p className="error">{step.note}</p>}
                   {step.sources?.length ? (
                     <div className="sources">
@@ -387,11 +399,12 @@ export function Message({
 
   return (
     <article className="turn" aria-label="Elixpo" aria-busy={live}>
-      {group(message.parts).map((part, index) => {
+      {group(message.parts).map((part, index, all) => {
         if (part.type === "plan") return <PlanCard key={part.plan.id} plan={part.plan} onStart={onResearch} />;
         if (part.type === "steps" && part.steps.some(isResearch))
           return <ResearchSteps key={`steps-${index}`} steps={part.steps.filter(isResearch)} live={live} />;
-        if (part.type === "steps") return <Steps key={`steps-${index}`} steps={part.steps} live={live} />;
+        if (part.type === "steps")
+          return <Steps key={`steps-${index}`} steps={part.steps} live={live} last={index === all.length - 1} />;
         if (part.type === "text") return <Markdown key={`text-${index}`} text={part.text} />;
         if (part.type === "asset") return <AssetFigure key={part.asset.id} asset={part.asset} />;
         if (part.type === "skill") return null;

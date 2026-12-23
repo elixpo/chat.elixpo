@@ -19,7 +19,7 @@ const ICONS = { quick: Zap, balanced: Gauge, deep: Telescope, code: Code2 };
 
 /** The cheapest plan that includes a pack. */
 const planWith = (pack: PackId) => Object.values(PLANS).find((plan) => plan.packs.includes(pack))?.name ?? "Max";
-const lockFor = (account: Account | null, pack: PackId) =>
+export const lockFor = (account: Account | null, pack: PackId) =>
   account && !account.packs.includes(pack) ? planWith(pack) : undefined;
 
 /** The saved choice, minus anything the current plan no longer covers. */

@@ -1,6 +1,7 @@
 import { beforeEach, vi } from "vitest";
 import { sha256Hex } from "@/lib/server/crypto";
 import { d1, migratedDatabase } from "./d1";
+import { RELEASE_PATH, RELEASE_SHA256 } from "./mock-sandbox.mjs";
 
 /** Bindings the code under test sees. Rebuilt for every test. */
 export const world: {
@@ -34,6 +35,17 @@ export function useMock(url: string) {
     CLOUDINARY_OAUTH_CLIENT_ID: "client",
     CLOUDINARY_OAUTH_CLIENT_SECRET: "client-secret",
     CLOUDINARY_CONNECTION_ENCRYPTION_KEY: "encryption-key",
+  });
+}
+
+/** Switches sandboxes on, and points them, Crumb's release and GitHub at the mock. */
+export function useSandboxes(url: string) {
+  Object.assign(world.env, {
+    SANDBOXES: "on",
+    SANDBOX_BASE_URL: url,
+    CRUMB_RELEASE_URL: `${url}${RELEASE_PATH}`,
+    CRUMB_RELEASE_SHA256: RELEASE_SHA256,
+    GITHUB_API_URL: `${url}/github`,
   });
 }
 

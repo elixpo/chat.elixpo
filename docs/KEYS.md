@@ -4,7 +4,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 
 | Name | Where it comes from | Needed for |
 |---|---|---|
-| `POLLINATIONS_API_KEY` | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys). Allow text, image, video, audio, realtime, search and embedding models | Everything |
+| `POLLINATIONS_API_KEY` | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys). Allow text, image, video, audio, realtime, search and embedding models. For sandboxes also `account:machines` | Everything |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary > Settings > API Keys | Files |
 | `CLOUDINARY_API_KEY` | Same page | Files |
 | `CLOUDINARY_API_SECRET` | Same page | Files |
@@ -24,9 +24,11 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `CLOUDINARY_CONNECTION_ENCRYPTION_KEY` | `openssl rand -base64 32`. Do not reuse the one from blogs.elixpo | Personal Cloudinary |
 | `CONNECTOR_ENCRYPTION_KEY` | `openssl rand -base64 32`. Without it, the Cloudinary connection key above is used | Connected apps |
 | `LIXBLOGS_OAUTH_CLIENT_ID` | Optional, see [CONNECTORS.md](CONNECTORS.md) | LixBlogs sign-in instead of a pasted token |
+| `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, scheduled tasks, cleaning up temporary chats and sandboxes, voice calls, code sessions, daily shows |
+| `SANDBOXES` | `on` once the Pollinations key may rent sandboxes. See [CODE_SESSIONS.md](CODE_SESSIONS.md) | Running Python, code sessions |
+| `SANDBOX_PYTHON_TEMPLATE`, `SANDBOX_CODE_TEMPLATE` | Optional. E2B template names, `code-interpreter-v1` when not set | Another sandbox image |
 | `MODERATION_SECRET` | `openssl rand -hex 32`, see [PUBLISHING.md](PUBLISHING.md) | Reading reports and taking published pages down |
 | `PUBLISHED_ORIGIN` | Optional, not a secret. A domain outside `elixpo.com`, see [PUBLISHING.md](PUBLISHING.md) | Running published apps on another site |
-| `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, scheduled tasks, cleaning up temporary chats, voice calls, daily shows |
 
 ## Addresses to register
 

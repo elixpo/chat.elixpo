@@ -12,7 +12,8 @@ export function PublishedView({ page }: { page: PublishedPage }) {
   const running = isRunning(page.kind);
   const headed = page.kind === "markdown" && /^\s*#\s/.test(page.content);
   return (
-    <div className="published" data-running={running}>
+    <div className="published has-scene" data-running={running}>
+      {!running && <Scene />}
       <header>
         <Brand />
         {running ? <h1>{page.title}</h1> : <span />}
@@ -24,8 +25,7 @@ export function PublishedView({ page }: { page: PublishedPage }) {
       {running ? (
         <ArtifactFrame title={page.title} kind={page.kind} content={page.content} />
       ) : (
-        <main className="has-scene">
-          <Scene />
+        <main>
           {!headed && <h1>{page.title}</h1>}
           {page.kind === "markdown" ? (
             <Markdown text={page.content} />

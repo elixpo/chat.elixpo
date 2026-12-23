@@ -1,5 +1,7 @@
 import {
   AppWindow,
+  BookMarked,
+  CalendarClock,
   FileText,
   FolderClosed,
   Globe,
@@ -9,6 +11,7 @@ import {
   Plug,
   Share2,
   Smile,
+  SquareTerminal,
 } from "lucide-react";
 import Link from "next/link";
 import { Lumi } from "@/components/ui/scene";
@@ -17,7 +20,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata(
   "/features",
   "Features",
-  "Search with sources, files, artifacts, images, video, projects, memory and personalities in Elixpo Chat.",
+  "Search, research reports, files, artifacts, code, skills, scheduled tasks, images, video and voice in Elixpo Chat.",
 );
 
 const FEATURES = [
@@ -28,7 +31,9 @@ const FEATURES = [
     points: [
       "Four packs, or a model by name",
       "Set how long it thinks: low, medium or high",
-      "Edit a message or ask again",
+      "Close the page and the answer goes on",
+      "Edit a message, ask again or branch the chat",
+      "Temporary chats are deleted when you leave",
       "Search all your chats, and pin, rename or archive them",
     ],
     action: "Start a chat",
@@ -40,9 +45,10 @@ const FEATURES = [
     text: "It opens the pages, not only the search results.",
     points: [
       "Every source is linked beside its step",
-      "Research mode compares several searches",
       "Paste a link to read one page",
-      "Long findings become a report you can edit",
+      "Research plans first and shows the cost",
+      "Each cited sentence is checked against its source",
+      "The report opens as a document you can edit",
     ],
     action: "Try a search",
     href: "/chat/new?q=Compare%20three%20views%20on%20the%20four-day%20work%20week%2C%20with%20sources",
@@ -55,7 +61,9 @@ const FEATURES = [
       "Documents, web pages, diagrams, drawings and code",
       "Web pages run in place, so you can use what you asked for",
       "Edit by hand or ask for a change",
-      "Go back to any version, copy it or download it",
+      "Compare versions and bring an old one back",
+      "Publish it at its own address, and take it back at any time",
+      "Save documents as PDF or Word",
     ],
     action: "Build something",
     href: "/chat/new?q=Build%20a%20page%20that%20times%20a%20five-minute%20talk",
@@ -78,7 +86,9 @@ const FEATURES = [
     name: "Files and long text",
     text: "Bring what you already have.",
     points: [
-      "Pictures, recordings, documents in plain text, and code",
+      "PDF, Word, Excel and PowerPoint, with page numbers you can open",
+      "Pictures, recordings, plain text and code",
+      "Python works through your data and draws the chart",
       "Up to ten files in one message",
       "A long paste turns into a file",
       "Everything you attach or make is in your library",
@@ -98,6 +108,45 @@ const FEATURES = [
     ],
     action: "Open projects",
     href: "/projects",
+  },
+  {
+    icon: SquareTerminal,
+    name: "Code",
+    text: "Give Crumb a repository, a zip or an empty folder.",
+    points: [
+      "It works in a sandbox, not on your computer",
+      "Follow each step, stop it or ask for more",
+      "Read every change line by line",
+      "Open a pull request, or go on in your terminal",
+    ],
+    action: "Open Code",
+    href: "/code",
+  },
+  {
+    icon: BookMarked,
+    name: "Skills",
+    text: "Teach Lumi how you work.",
+    points: [
+      "Write a skill once and use it in any chat",
+      "Start from the ones Elixpo made",
+      "Upload a skill, or take yours to Crumb",
+      "A skill never gives itself permission",
+    ],
+    action: "Open skills",
+    href: "/skills",
+  },
+  {
+    icon: CalendarClock,
+    name: "Tasks",
+    text: "Work that runs while you are away.",
+    points: [
+      "Every day, week or month, at your time",
+      "Each result is a new chat",
+      "Run it now, pause it or change it",
+      "Steps that need your approval are skipped",
+    ],
+    action: "Schedule something",
+    href: "/tasks",
   },
   {
     icon: Smile,

@@ -10,10 +10,10 @@ export * from "../.open-next/worker.js";
 
 export class TurnRoom extends turnRoom((request, env, ctx) => app.fetch(request, env, ctx)) {}
 
-/** Which route each cron line in wrangler.toml calls. */
-const JOBS: Record<string, string> = {
-  "17 */6 * * *": "/api/cron/models",
-  "*/5 * * * *": "/api/cron/tasks",
+/** Which routes each cron line in wrangler.toml calls. */
+const JOBS: Record<string, string[]> = {
+  "17 */6 * * *": ["/api/cron/models"],
+  "*/5 * * * *": ["/api/cron/sandboxes", "/api/cron/tasks"],
 };
 
 export default {
@@ -24,20 +24,29 @@ export default {
     return app.fetch(request, env, ctx);
   },
   async scheduled(event: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
-    const path = JOBS[event.cron];
-    if (!path) throw new Error(`No job for ${event.cron}`);
-    // A job with a lot to do says there is more, and is called again.
-    for (let calls = 0, more = true; more && calls < 20; calls++) {
-      const response: Response = await app.fetch(
-        new Request(`${env.APP_URL ?? "https://chat.elixpo.com"}${path}`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
-        }),
-        env,
-        ctx,
-      );
-      if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-      more = ((await response.json()) as { more?: boolean }).more === true;
+    const paths = JOBS[event.cron];
+    if (!paths) throw new Error(`No job for ${event.cron}`);
+    const failed: unknown[] = [];
+    for (const path of paths) {
+      try {
+        // A job with a lot to do says there is more, and is called again.
+        for (let calls = 0, more = true; more && calls < 20; calls++) {
+          const response: Response = await app.fetch(
+            new Request(`${env.APP_URL ?? "https://chat.elixpo.com"}${path}`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
+            }),
+            env,
+            ctx,
+          );
+          if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+          more = ((await response.json()) as { more?: boolean }).more === true;
+        }
+      } catch (error) {
+        // The other jobs on this line still run.
+        failed.push(error);
+      }
     }
+    if (failed.length) throw failed[0];
   },
 };

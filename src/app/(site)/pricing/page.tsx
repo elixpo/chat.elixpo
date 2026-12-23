@@ -24,8 +24,12 @@ const ROWS: [label: string, value: (plan: Plan) => string | boolean][] = [
   ["Web search with sources", () => true],
   ["Images", (plan) => (plan.video ? "Stronger model" : "Fast model")],
   ["Video", (plan) => plan.video],
+  ["Research reports a day", (plan) => String(plan.research.perDay)],
+  ["Scheduled tasks", (plan) => String(plan.tasks)],
+  ["Code sessions kept", (plan) => String(plan.sandbox.kept)],
+  ["Longest code request", (plan) => `${plan.sandbox.turnMinutes} minutes`],
   ["Voice calls, dictation and reading aloud", () => true],
-  ["Projects, memory and artifacts", () => true],
+  ["Projects, memory, artifacts and skills", () => true],
   ["Connected apps, such as LixBlogs", () => true],
   ["Your own Cloudinary storage", () => true],
 ];
