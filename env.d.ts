@@ -22,6 +22,16 @@ interface CloudflareEnv {
   LIXBLOGS_BASE_URL?: string;
   LIXBLOGS_OAUTH_CLIENT_ID?: string;
   CRON_SECRET?: string;
+  /** "on" once the Pollinations key may rent sandboxes. */
+  SANDBOXES?: string;
+  /** E2B templates, when not the usual one. */
+  SANDBOX_PYTHON_TEMPLATE?: string;
+  SANDBOX_CODE_TEMPLATE?: string;
+  /** For tests: where to reach a sandbox, the release of Crumb to install, and GitHub's API. */
+  SANDBOX_BASE_URL?: string;
+  CRUMB_RELEASE_URL?: string;
+  CRUMB_RELEASE_SHA256?: string;
+  GITHUB_API_URL?: string;
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
   CLOUDINARY_API_SECRET?: string;
