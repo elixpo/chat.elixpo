@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import { Lumi } from "@/components/ui/scene";
 import { ELIXPO_APPS, pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(
@@ -11,6 +12,7 @@ export default function Page() {
   return (
     <>
       <header className="page-head">
+        <Lumi pose="puzzle" />
         <h1>The rest of Elixpo.</h1>
         <p>The other apps from the same team, and how each one goes with Chat.</p>
       </header>

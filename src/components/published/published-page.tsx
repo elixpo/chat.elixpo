@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArtifactFrame } from "@/components/chat/artifact-frame";
 import { CopyButton, Markdown } from "@/components/chat/markdown";
 import { Brand } from "@/components/site/chrome";
+import { Lumi, Scene } from "@/components/ui/scene";
 import { isRunning } from "@/lib/publish/frame";
 import type { PublishedPage } from "@/lib/publish/read";
 import { CopyPage } from "./actions";
@@ -23,7 +24,8 @@ export function PublishedView({ page }: { page: PublishedPage }) {
       {running ? (
         <ArtifactFrame title={page.title} kind={page.kind} content={page.content} />
       ) : (
-        <main>
+        <main className="has-scene">
+          <Scene />
           {!headed && <h1>{page.title}</h1>}
           {page.kind === "markdown" ? (
             <Markdown text={page.content} />
@@ -45,7 +47,10 @@ export function PublishedView({ page }: { page: PublishedPage }) {
             </div>
           )}
           <footer>
-            Published by someone using <Link href="/">Elixpo Chat</Link>. Elixpo has not checked it.
+            <Lumi pose="plane" />
+            <span>
+              Published by someone using <Link href="/">Elixpo Chat</Link>. Elixpo has not checked it.
+            </span>
           </footer>
         </main>
       )}

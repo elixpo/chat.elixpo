@@ -1,5 +1,6 @@
 import { Bug, MessagesSquare, ShieldAlert } from "lucide-react";
 import { JsonLd, Questions } from "@/components/site/parts";
+import { Lumi } from "@/components/ui/scene";
 import { DISCORD_URL, faqJsonLd, HELP, pageMetadata, REPO_URL } from "@/lib/site";
 
 export const metadata = pageMetadata(
@@ -37,6 +38,7 @@ export default function Page() {
     <>
       <JsonLd data={faqJsonLd(HELP.flatMap((group) => group.questions))} />
       <header className="page-head">
+        <Lumi pose="book" />
         <h1>Help</h1>
         <p>
           For anything about your account or a payment, write to <a href="mailto:hello@elixpo.com">hello@elixpo.com</a>.

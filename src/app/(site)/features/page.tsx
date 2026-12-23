@@ -11,6 +11,7 @@ import {
   Smile,
 } from "lucide-react";
 import Link from "next/link";
+import { Lumi } from "@/components/ui/scene";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(
@@ -157,6 +158,7 @@ export default function Page() {
   return (
     <>
       <header className="page-head">
+        <Lumi pose="hello" />
         <h1>What you can do here.</h1>
         <p>All of it works from one message box. Each part also has a page of its own.</p>
       </header>

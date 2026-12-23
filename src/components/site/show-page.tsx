@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Lumi } from "@/components/ui/scene";
 import { getShow, listShows, type Show, type ShowKind } from "@/lib/shows";
 import { pageMetadata, SITE_URL } from "@/lib/site";
 import { JsonLd } from "./parts";
@@ -9,6 +10,7 @@ import { ShowPlayer } from "./show-player";
 const ABOUT = {
   podcast: {
     title: "Podcast",
+    pose: "mic",
     heading: "One topic, properly explained.",
     text: "A new episode every day. Lumi the panda asks, Lix explains, and the pictures follow along.",
     past: "Earlier episodes",
@@ -27,6 +29,7 @@ const ABOUT = {
   },
   news: {
     title: "News",
+    pose: "mail",
     heading: "The day's top story, in two minutes.",
     text: "One story a day, read aloud, with a link to the reporting it is based on.",
     past: "Earlier stories",
@@ -85,6 +88,7 @@ export async function ShowPage({ kind, day }: { kind: ShowKind; day?: string }) 
     <>
       {show && <JsonLd data={structured(show)} />}
       <header className="page-head">
+        <Lumi pose={about.pose} />
         <h1>{about.heading}</h1>
         <p>{show ? `${longDay(show.day)}, ${minutes(show.duration)}. ${about.text}` : about.text}</p>
       </header>
