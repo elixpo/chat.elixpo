@@ -1,17 +1,31 @@
-import type { Metadata } from "next";
 import { ModelTable } from "@/components/site/model-table";
+import { findModel } from "@/lib/models/catalog";
+import { CHAT_MODELS, MEDIA_ROUTES, PACKS, PAID_MEDIA_ROUTES } from "@/lib/models/packs";
 import { getModels, recentChanges } from "@/lib/models/registry";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Models",
-  description: "The live list of models Elixpo Chat can use, with health and price.",
-};
+export const metadata = pageMetadata(
+  "/models",
+  "Models",
+  "The models Elixpo Chat uses for chat, images, video and speech, and the live list with their health.",
+);
 export const dynamic = "force-dynamic";
 
 const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function Page() {
   const [models, changes] = await Promise.all([getModels(), recentChanges(30)]);
+  const name = (id: string) => findModel(models, id)?.title ?? id.split("/").pop();
+  const tasks = [
+    ["Web search", MEDIA_ROUTES.search],
+    ["Images", MEDIA_ROUTES.image],
+    ["Images on Pro and Max", PAID_MEDIA_ROUTES.image],
+    ["Editing a picture", MEDIA_ROUTES.edit],
+    ["Video", PAID_MEDIA_ROUTES.video],
+    ["Speech", MEDIA_ROUTES.speech],
+    ["Music", MEDIA_ROUTES.music],
+    ["Dictation", MEDIA_ROUTES.transcription],
+  ] as const;
   return (
     <>
       <header className="page-head">
@@ -19,6 +33,59 @@ export default async function Page() {
         <p>The list comes from Pollinations. When a model is added, retired or changes price, it is recorded below.</p>
       </header>
       <div className="page-body">
+        <h2 className="block-title">Packs</h2>
+        <div className="feature-list four">
+          {Object.values(PACKS).map((pack) => (
+            <article className="info-card" key={pack.id}>
+              <h3>{pack.name}</h3>
+              <p>{pack.description}</p>
+              <ol>
+                {pack.models.map((id) => (
+                  <li key={id}>{name(id)}</li>
+                ))}
+              </ol>
+            </article>
+          ))}
+        </div>
+        <p className="muted">The first model answers. The others take over in order when it is down.</p>
+        <div className="grid-2 page-block">
+          <section>
+            <h2 className="block-title">By name</h2>
+            <div className="table-wrap">
+              <table>
+                <tbody>
+                  {CHAT_MODELS.map((model) => (
+                    <tr key={model.id}>
+                      <td>
+                        <strong>{model.name}</strong>
+                      </td>
+                      <td>{model.note}</td>
+                      <td>{PACKS[model.pack].name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h2 className="block-title">For each task</h2>
+            <div className="table-wrap">
+              <table>
+                <tbody>
+                  {tasks.map(([label, ids]) => (
+                    <tr key={label}>
+                      <td>
+                        <strong>{label}</strong>
+                      </td>
+                      <td>{ids?.map(name).join(", then ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <h2 className="block-title">Every model</h2>
         <ModelTable
           models={models.map(({ id, title, publisher, category, input, tools, contextLength, health }) => ({
             id,
@@ -31,7 +98,7 @@ export default async function Page() {
             health,
           }))}
         />
-        <h2 style={{ margin: "4rem 0 1rem", fontSize: "2rem", letterSpacing: "-0.05em" }}>Recent changes</h2>
+        <h2 className="block-title">Recent changes</h2>
         {changes.length ? (
           <div className="table-wrap">
             <table>

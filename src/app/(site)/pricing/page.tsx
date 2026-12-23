@@ -1,20 +1,130 @@
-import type { Metadata } from "next";
+import { Check, Minus } from "lucide-react";
+import { JsonLd, Questions } from "@/components/site/parts";
 import { Plans } from "@/components/site/plans";
+import { creditsFor, PLANS, type Plan, type Usage } from "@/lib/billing/plans";
+import { type MediaTask, PACKS } from "@/lib/models/packs";
+import { modelsForPack, modelsForTask } from "@/lib/models/registry";
+import { faqJsonLd, HELP, pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Pricing", description: "Free, Plus, Pro and Max plans for Elixpo Chat." };
+export const metadata = pageMetadata(
+  "/pricing",
+  "Pricing",
+  "Free, Plus, Pro and Max plans for Elixpo Chat, with the credit cost of replies, images and video.",
+);
+export const dynamic = "force-dynamic";
 
-export default function Page() {
+const ROWS: [label: string, value: (plan: Plan) => string | boolean][] = [
+  ["Credits a day", (plan) => plan.dailyCredits.toLocaleString("en")],
+  ...Object.values(PACKS).map((pack): [string, (plan: Plan) => boolean] => [
+    `${pack.name} pack`,
+    (plan) => plan.packs.includes(pack.id),
+  ]),
+  ["Web search with sources", () => true],
+  ["Images", (plan) => (plan.video ? "Stronger model" : "Fast model")],
+  ["Video", (plan) => plan.video],
+  ["Dictation and reading aloud", () => true],
+  ["Projects, memory and artifacts", () => true],
+  ["Your own Cloudinary storage", () => true],
+];
+
+/** Typical costs at today's model prices. A model that is unavailable is left out. */
+async function typicalCosts() {
+  const pack = async (id: "quick" | "balanced" | "deep", usage: Usage) =>
+    (await modelsForPack(id))[0] && creditsFor((await modelsForPack(id))[0], usage);
+  const task = async (id: MediaTask, usage: Usage, paid = false) => {
+    const [model] = await modelsForTask(id, undefined, paid);
+    return model && creditsFor(model, usage);
+  };
+  const reply = { inputTokens: 3000, outputTokens: 400 };
+  const costs = await Promise.all([
+    pack("quick", reply),
+    pack("balanced", reply),
+    pack("deep", { inputTokens: 30_000, outputTokens: 3000 }),
+    task("image", { images: 1 }),
+    task("image", { images: 1 }, true),
+    task("video", { seconds: 5 }, true),
+  ]);
+  return [
+    "A short reply, Quick",
+    "A short reply, Balanced",
+    "A long research answer, Deep",
+    "An image on Free and Plus",
+    "An image on Pro and Max",
+    "A five-second video",
+  ].flatMap((label, index) => (costs[index] ? [{ label, credits: costs[index] }] : []));
+}
+
+export default async function Page() {
+  const costs = await typicalCosts();
+  const plans = Object.values(PLANS);
+  const questions = HELP.find((group) => group.id === "credits")?.questions ?? [];
   return (
     <>
+      <JsonLd data={faqJsonLd(questions)} />
       <header className="page-head">
         <h1>Free to start. Paid plans for heavier work.</h1>
-        <p>
-          Every plan has a daily credit allowance. A short reply costs a credit or two; long research, images and video
-          cost more. The allowance refills at midnight UTC.
-        </p>
+        <p>Every plan has a daily credit allowance that refills at midnight UTC.</p>
       </header>
       <div className="page-body">
         <Plans />
+        <div className="with-aside page-block">
+          <div>
+            <h2>What a credit buys</h2>
+            <p className="muted">Typical costs at today's model prices. Longer messages and files cost more.</p>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <tbody>
+                {costs.map(({ label, credits }) => (
+                  <tr key={label}>
+                    <td>{label}</td>
+                    <td className="num">
+                      {credits.toLocaleString("en")} {credits === 1 ? "credit" : "credits"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <section className="page-block">
+          <h2>Compare the plans</h2>
+          <div className="table-wrap">
+            <table className="compare">
+              <thead>
+                <tr>
+                  <th>
+                    <span className="sr-only">Feature</span>
+                  </th>
+                  {plans.map((plan) => (
+                    <th key={plan.id}>{plan.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ROWS.map(([label, value]) => (
+                  <tr key={label}>
+                    <td>{label}</td>
+                    {plans.map((plan) => {
+                      const cell = value(plan);
+                      return (
+                        <td key={plan.id}>
+                          {cell === true && <Check size={17} role="img" aria-label="Yes" />}
+                          {cell === false && <Minus size={17} role="img" aria-label="No" />}
+                          {typeof cell === "string" && cell}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div className="with-aside page-block">
+          <h2>Questions about plans</h2>
+          <Questions items={questions} />
+        </div>
       </div>
     </>
   );
