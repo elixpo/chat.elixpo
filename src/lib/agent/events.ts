@@ -36,6 +36,23 @@ export interface Question {
   always: boolean;
 }
 
+/** A research plan, shown as a card. Nothing is searched until the person starts it. */
+export interface ResearchPlan {
+  id: string;
+  title: string;
+  questions: string[];
+  /** One question to the person, only when the request cannot be researched without the answer. */
+  ask?: string;
+  answer?: string;
+  state: "waiting" | "started" | "cancelled";
+  /** Limits of the person's plan. */
+  max: { questions: number; pages: number };
+  /** Expected credits: base + perQuestion for each question. */
+  cost: { base: number; perQuestion: number };
+  /** The share by which a run may pass the expected credits. */
+  margin: number;
+}
+
 export type AgentEvent =
   | { type: "started"; conversation_id: string; run_id: string; model: string; pack: string }
   | { type: "text"; text: string }
@@ -48,6 +65,7 @@ export type AgentEvent =
   | { type: "sources"; id: string; sources: Source[] }
   | { type: "asset"; asset: AssetRef }
   | { type: "artifact"; artifact: ArtifactRef }
+  | { type: "plan"; plan: ResearchPlan }
   | { type: "progress"; label: string }
   | { type: "usage"; input_tokens: number; output_tokens: number; credits: number }
   | { type: "result"; message_id: string; title?: string; finish_reason: FinishReason }
@@ -69,7 +87,8 @@ export type Part =
       sources?: Source[];
     }
   | { type: "asset"; asset: AssetRef }
-  | { type: "artifact"; artifact: ArtifactRef };
+  | { type: "artifact"; artifact: ArtifactRef }
+  | { type: "plan"; plan: ResearchPlan };
 
 /** Folds one event into the message being shown. Used live and when saving. */
 export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
@@ -107,6 +126,8 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
         ...parts.filter((p) => p.type !== "artifact" || p.artifact.id !== event.artifact.id),
         { type: "artifact", artifact: event.artifact },
       ];
+    case "plan":
+      return [...parts, { type: "plan", plan: event.plan }];
     default:
       return parts;
   }
