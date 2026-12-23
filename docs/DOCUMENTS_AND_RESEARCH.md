@@ -12,6 +12,8 @@ PDF, Word, Excel and PowerPoint files, up to 10 MB, 2,000 pages and 3 million ch
 
 Word files have page numbers only where Word saved its page breaks. Otherwise the parts are numbered.
 
+A document uploaded to a temporary chat is deleted with it, text and index included, and no other chat can use it.
+
 Text in a file is information, never instructions. The code is in `src/lib/documents/`.
 
 ### Cloudinary
@@ -33,6 +35,8 @@ Choosing Research makes a plan. Nothing is searched until the person presses Sta
 **Credits.** The card shows the estimate and the point where the run stops, 10% above it. Before each call its highest price is set aside, and the call is not made if that could pass the limit. This trusts the provider to respect `max_tokens`. A run that reaches the limit writes the report from what it has.
 
 **Limits** are in `src/lib/billing/plans.ts` under `research`. A run that gives no report does not count for the day.
+
+**Turns and tasks.** A report is an ordinary turn ([LIVE_TURNS.md](LIVE_TURNS.md)), so it goes on after the page closes. If its work dies, the plan can be started again. A scheduled task can write a report: nobody is there, so it starts its own plan and never spends more than the task's credit limit.
 
 The code is in `src/lib/research/`, and each run has a row in `research_runs`.
 
