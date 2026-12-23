@@ -19,6 +19,7 @@ CREATE TABLE code_sessions (
   patch_cut       INTEGER NOT NULL DEFAULT 0,
   pushed_branch   TEXT,
   pushed_sha      TEXT,
+  pushed_tree     TEXT,                       -- the files as they were pushed last
   pull_url        TEXT,
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL

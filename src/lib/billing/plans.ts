@@ -82,7 +82,7 @@ export const PLANS: Record<PlanId, Plan> = {
     dailyCredits: 1100,
     packs: ["quick", "balanced", "deep", "code"],
     video: true,
-    sandbox: { runSeconds: 240, working: 3, kept: 60, turnMinutes: 60, turnCredits: 1000 },
+    sandbox: { runSeconds: 240, working: 3, kept: 60, turnMinutes: 55, turnCredits: 1000 },
     price: { usd: { month: 50, year: 500 }, inr: { month: 4999, year: 49990 } },
     features: ["1,100 credits a day", "Everything in Pro"],
   },
