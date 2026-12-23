@@ -8,6 +8,7 @@ export const config = {
     "/projects/:path*",
     "/settings/:path*",
     "/skills/:path*",
+    "/tasks/:path*",
   ],
 };
 

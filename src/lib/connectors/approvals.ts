@@ -9,7 +9,8 @@ export type Answer = "once" | "always" | "no";
 
 /**
  * Puts a question to the person and waits for the answer. The turn stays open
- * meanwhile. Closing the page or five minutes of silence count as no.
+ * meanwhile, also when the page is closed, and the question is there again when
+ * the chat is opened. Five minutes of silence count as no.
  */
 export async function askPerson(
   tool: string,
@@ -38,6 +39,7 @@ export async function askPerson(
 
   while (Date.now() - started < WAIT_MS && !ctx.signal.aborted) {
     await new Promise((resolve) => setTimeout(resolve, Date.now() - started < 30_000 ? 700 : 2000));
+    if (ctx.signal.aborted) break;
     const row = await db
       .prepare("SELECT answer FROM approvals WHERE id = ?")
       .bind(id)

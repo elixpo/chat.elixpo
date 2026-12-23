@@ -19,6 +19,7 @@ export async function eraseUser(userId: string): Promise<void> {
       "DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)",
     ).bind(userId),
     byUser("published"),
+    byUser("tasks"),
     byUser("artifacts"),
     byUser("runs"),
     byUser("assets"),

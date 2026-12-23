@@ -3,9 +3,11 @@
 import {
   Archive,
   BookMarked,
+  CalendarClock,
   CreditCard,
   FolderClosed,
   Images,
+  LoaderCircle,
   LogOut,
   Menu as MenuIcon,
   MoreHorizontal,
@@ -31,6 +33,7 @@ import { NameInput } from "@/components/ui/editable-name";
 import { Menu, MenuItem, MenuLine } from "@/components/ui/menu";
 import { PLANS, type PlanId } from "@/lib/billing/plans";
 import type { Conversation, SearchHit } from "@/lib/chat/db";
+import { onNews } from "@/lib/chat/news";
 import { api, message } from "@/lib/client";
 import type { PackId } from "@/lib/models/packs";
 
@@ -53,6 +56,7 @@ const NAV = [
   { href: "/library", label: "Library", icon: Images },
   { href: "/projects", label: "Projects", icon: FolderClosed },
   { href: "/skills", label: "Skills", icon: BookMarked },
+  { href: "/tasks", label: "Tasks", icon: CalendarClock },
 ];
 
 function groupByAge(chats: Conversation[]) {
@@ -128,7 +132,17 @@ function ChatRow({
     <div className="side-chat" data-active={active}>
       <Link href={`/chat/${chat.id}`} title={chat.title} onDoubleClick={() => setRenaming(true)}>
         {chat.title}
+        {!chat.running && chat.unread && !active ? <span className="sr-only">, new answer</span> : null}
       </Link>
+      {chat.running ? (
+        <span className="side-state" role="img" aria-label="Answering" title="Answering">
+          <LoaderCircle className="spin" size={14} />
+        </span>
+      ) : chat.unread && !active ? (
+        <span className="side-state" title="New answer">
+          <i className="side-new-answer" />
+        </span>
+      ) : null}
       <Menu className="icon-btn" label={`Options for ${chat.title}`} trigger={<MoreHorizontal size={16} />}>
         <MenuItem
           icon={chat.is_pinned ? <PinOff size={16} /> : <Pin size={16} />}
@@ -204,6 +218,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("keydown", keys);
     };
   }, [refresh]);
+
+  // Turns run without this page, so the list is asked again while one is running and on coming back.
+  const busy = chats?.some((chat) => chat.running) ?? false;
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const timer = busy ? setInterval(look, 4000) : undefined;
+    const off = onNews(look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      off();
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [busy, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: moving to a page closes the sidebar
   useEffect(() => setOpen(false), [pathname]);

@@ -34,10 +34,13 @@ export function ArtifactPanel({
   artifact,
   onClose,
   loaded,
+  canPublish = true,
 }: {
   artifact: ArtifactRef;
   onClose: () => void;
   loaded?: LoadedArtifact;
+  /** Off in a temporary chat. */
+  canPublish?: boolean;
 }) {
   const [data, setData] = useState<LoadedArtifact | null>(loaded ?? null);
   const [version, setVersion] = useState(artifact.version);
@@ -173,7 +176,7 @@ export function ArtifactPanel({
                 </button>
               )}
               <CopyButton text={data?.content ?? ""} />
-              {!loaded && (
+              {!loaded && canPublish && (
                 <button
                   type="button"
                   className="icon-btn"

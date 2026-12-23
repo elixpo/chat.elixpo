@@ -22,7 +22,13 @@ function piece(content: string, from: number): string {
  * The skills of one turn. Only names and descriptions go into the prompt. The
  * model reads a skill with a tool, and can read only skills that are on here.
  */
-export async function skillsForTurn(userId: string, projectId: string | null, chosen?: SkillRef) {
+export async function skillsForTurn(
+  userId: string,
+  projectId: string | null,
+  chosen?: SkillRef,
+  /** Off where nobody can agree to it, and in chats that leave nothing behind. */
+  canSave = true,
+) {
   const active = await activeSkills(userId, projectId);
   const sections: string[] = [];
   let left = PROMPT_BUDGET;
@@ -46,7 +52,10 @@ export async function skillsForTurn(userId: string, projectId: string | null, ch
       `The user chose the skill "${picked.name}" for this message. Follow it. It is already loaded:\n<skill name="${picked.name}">\n${piece(body, 0)}\n</skill>${others}${listed.length ? "" : `\n${RULES}`}`,
     );
   }
-  return { prompt: sections.join("\n\n"), tools: [...(active.length ? readers(userId, active) : []), createTool] };
+  return {
+    prompt: sections.join("\n\n"),
+    tools: [...(active.length ? readers(userId, active) : []), ...(canSave ? [createTool] : [])],
+  };
 }
 
 async function open(userId: string, skill: SkillCard) {

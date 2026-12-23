@@ -4,7 +4,7 @@
  * POLLINATIONS_BASE_URL=http://127.0.0.1:4010
  *
  * The last user message picks the behaviour: "search", "draw", "app", "speak",
- * "remember", "minutes" (loads a skill), "newskill", "diagram", "component", "handbook", "slow", "down" (first model fails), anything else is plain text.
+ * "remember", "minutes" (loads a skill), "newskill", "diagram", "component", "handbook", "schedule", "slow", "down" (first model fails), anything else is plain text.
  *
  * It also answers for Cloudinary: set CLOUDINARY_BASE_URL to the same address.
  */
@@ -132,6 +132,17 @@ const PLANS = {
       },
     },
   ],
+  schedule: [
+    {
+      name: "create_task",
+      args: {
+        title: "Morning news",
+        instructions: "Search the news about reefs and list the three main stories.",
+        repeat: "weekdays",
+        time: "08:00",
+      },
+    },
+  ],
 };
 const ANSWERS = {
   search:
@@ -147,6 +158,7 @@ const ANSWERS = {
   remember: "I will use metric units from now on.",
   minutes: "Here are the minutes, with two actions that still need an owner.",
   newskill: "The skill step is finished.",
+  schedule: "Your task is on the Tasks page.",
 };
 const PLAIN =
   "Here is a short answer.\n\n## Example\n\n1. Read the file\n2. Count the words\n\n```python\nfrom pathlib import Path\n\nprint(len(Path('notes.txt').read_text().split()))\n```\n\nThis prints **one number**.";

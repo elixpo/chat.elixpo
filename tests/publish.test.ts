@@ -8,7 +8,9 @@ import { POST as report } from "@/app/api/published/[slug]/report/route";
 import { GET as list } from "@/app/api/published/route";
 import { createArtifact, getArtifact, updateArtifact } from "@/lib/agent/artifacts";
 import type { ArtifactRef } from "@/lib/agent/events";
-import { createConversation } from "@/lib/chat/db";
+import { branchChat } from "@/lib/chat/branch";
+import { createConversation, saveMessage } from "@/lib/chat/db";
+import { removeChat } from "@/lib/chat/remove";
 import { frameDocument, POLICY } from "@/lib/publish/frame";
 import { handlePages, isPagesHost } from "@/lib/publish/pages";
 import { describePage, pagesOrigin, publicUrl, readPublished } from "@/lib/publish/read";
@@ -290,4 +292,42 @@ test("deleting the account or the chat ends the public address", async () => {
   await eraseUser("u1").catch(() => {});
   expect((await visit(`/${second}`)).status).toBe(404);
   expect(world.sql.prepare("SELECT count(*) AS n FROM published").get()).toEqual({ n: 0 });
+});
+
+test("nothing in a temporary chat can be published, and it goes with the chat", async () => {
+  const chat = await createConversation({ userId: "u1", title: "Brief", model: "balanced", temporary: true });
+  const input = { userId: "u1", conversationId: chat.id, title: "Note", kind: "html" as const, content: "x" };
+  const { id } = await createArtifact(input);
+  expect((await put(id)).status).toBe(400);
+  await removeChat("u1", chat.id);
+  for (const table of ["artifacts", "artifact_versions", "published"]) {
+    expect(world.sql.prepare(`SELECT count(*) AS n FROM ${table}`).get(), table).toEqual({ n: 0 });
+  }
+});
+
+test("a branch copies the versions it had, is not public, and is separate from the published one", async () => {
+  const artifact = await make("html", "one");
+  const chatId = (
+    world.sql.prepare("SELECT conversation_id AS id FROM artifacts WHERE id = ?").get(artifact.id) as { id: string }
+  ).id;
+  const messageId = await saveMessage({
+    conversationId: chatId,
+    role: "assistant",
+    content: "",
+    parts: [{ type: "artifact", artifact }],
+  });
+  const slug = await slugOf(await put(artifact.id));
+  await updateArtifact("u1", artifact.id, { content: "two" });
+  const branch = await branchChat("u1", chatId, messageId);
+  const copied = world.sql.prepare("SELECT id FROM artifacts WHERE conversation_id = ?").get(branch.id) as {
+    id: string;
+  };
+  expect(await (await state(request(), at({ id: copied.id }))).json()).toEqual({ published: null });
+  expect(await getArtifact("u1", copied.id)).toMatchObject({ version: 1, content: "one" });
+  await updateArtifact("u1", copied.id, { content: "branch only" });
+  expect(await slugOf(await put(copied.id))).not.toBe(slug);
+  expect(await (await visit(`/${slug}/run`)).text()).not.toContain("branch only");
+  await removeChat("u1", chatId);
+  expect((await visit(`/${slug}`)).status).toBe(404);
+  expect(await getArtifact("u1", copied.id)).toMatchObject({ version: 2 });
 });

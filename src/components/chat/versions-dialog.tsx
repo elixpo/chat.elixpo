@@ -83,7 +83,7 @@ export function VersionsDialog({
 
   const changes = rows && countChanges(rows);
   return (
-    <Dialog title={`Versions of ${title}`} className="versions" onClose={onClose}>
+    <Dialog title={`Versions of ${title}`} className="versions-dialog" onClose={onClose}>
       {error ? (
         <p className="error" role="alert">
           {error}

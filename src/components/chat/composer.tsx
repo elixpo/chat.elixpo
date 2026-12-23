@@ -71,9 +71,10 @@ export function Composer({
   projectId?: string;
   choice: ModelChoice;
   onChoice: (change: Partial<ModelChoice>) => void;
-  onSend: (text: string, attachments: AssetRef[], focus?: Focus, skill?: SkillRef) => void;
+  onSend: (text: string, attachments: AssetRef[], focus?: Focus, uploads?: string[], skill?: SkillRef) => void;
   onStop: () => void;
-  onCall: () => void;
+  /** Left out where a call cannot be started. */
+  onCall?: () => void;
 }) {
   const account = useAccount();
   const router = useRouter();
@@ -82,6 +83,8 @@ export function Composer({
   /** The text of pasted attachments, so they can be put back in the box. */
   const [pasted, setPasted] = useState<Record<string, string>>({});
   const [focus, setFocus] = useState<Focus | null>(null);
+  /** Files uploaded here, as opposed to taken from the library. */
+  const uploaded = useRef(new Set<string>());
   const [library, setLibrary] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [drag, setDrag] = useState(false);
@@ -122,6 +125,7 @@ export function Composer({
       chosen.map(async (file) => {
         try {
           const asset = await uploadFile(file);
+          uploaded.current.add(asset.id);
           setFiles((current) => [...current, asset]);
         } catch (error) {
           toast.error(`${file.name}: ${message(error)}`);
@@ -136,6 +140,7 @@ export function Composer({
     setUploading((n) => n + 1);
     try {
       const asset = await uploadFile(new File([body], "Pasted text.txt", { type: "text/plain" }));
+      uploaded.current.add(asset.id);
       setPasted((all) => ({ ...all, [asset.id]: body }));
       setFiles((current) => [...current, asset]);
     } catch {
@@ -188,7 +193,13 @@ export function Composer({
   const ready = (text.trim() || files.length) && !uploading && !running;
   const submit = () => {
     if (!ready) return;
-    onSend(text.trim(), files, focus ?? undefined, skills.skill ?? undefined);
+    onSend(
+      text.trim(),
+      files,
+      focus ?? undefined,
+      files.flatMap((file) => (uploaded.current.has(file.id) ? [file.id] : [])),
+      skills.skill ?? undefined,
+    );
     skills.clear();
     setFocus(null);
     setText("");
@@ -370,7 +381,7 @@ export function Composer({
               <button type="button" className="send" aria-label="Stop" title="Stop" onClick={onStop}>
                 <Square size={15} fill="currentColor" />
               </button>
-            ) : !text.trim() && !files.length && !uploading && recording === "off" ? (
+            ) : onCall && !text.trim() && !files.length && !uploading && recording === "off" ? (
               <button type="button" className="send" aria-label="Talk to Lumi" title="Talk to Lumi" onClick={onCall}>
                 <AudioLines size={19} />
               </button>

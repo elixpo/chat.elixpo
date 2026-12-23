@@ -461,3 +461,10 @@ test("built-in skills are valid and in step with the skills folder", async () =>
     expect(skill.name).toBe(folder);
   }
 });
+
+test("a skill can be saved only where someone is there to agree and the chat is kept", async () => {
+  const names = async (canSave?: boolean) =>
+    (await skillsForTurn("u1", null, undefined, canSave)).tools.map((tool) => tool.name);
+  expect(await names()).toContain("create_skill");
+  expect(await names(false)).not.toContain("create_skill");
+});

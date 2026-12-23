@@ -18,6 +18,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `ELIXPO_PAY_CREDITS_WEBHOOK_SECRET` | Same product, webhook signing secret | Adding bought credits |
 | `MAILS_SIGNING_SECRET` | Elixpo Mails > the product | Welcome email |
 | `MAILS_WELCOME_URL` | Trigger URL of the welcome template | Welcome email |
+| `MAILS_TASK_URL` | Optional. Trigger URL of the task template | Email when a scheduled task is ready |
 | `CLOUDINARY_OAUTH_CLIENT_ID` | Cloudinary > Settings > Developers > OAuth Apps | Personal Cloudinary |
 | `CLOUDINARY_OAUTH_CLIENT_SECRET` | Same app | Personal Cloudinary |
 | `CLOUDINARY_CONNECTION_ENCRYPTION_KEY` | `openssl rand -base64 32`. Do not reuse the one from blogs.elixpo | Personal Cloudinary |
@@ -25,7 +26,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `LIXBLOGS_OAUTH_CLIENT_ID` | Optional, see [CONNECTORS.md](CONNECTORS.md) | LixBlogs sign-in instead of a pasted token |
 | `MODERATION_SECRET` | `openssl rand -hex 32`, see [PUBLISHING.md](PUBLISHING.md) | Reading reports and taking published pages down |
 | `PUBLISHED_ORIGIN` | Optional, not a secret. A domain outside `elixpo.com`, see [PUBLISHING.md](PUBLISHING.md) | Running published apps on another site |
-| `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, voice calls, daily shows |
+| `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, scheduled tasks, cleaning up temporary chats, voice calls, daily shows |
 
 ## Addresses to register
 

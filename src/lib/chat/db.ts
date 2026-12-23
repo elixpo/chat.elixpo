@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import type { Part } from "@/lib/agent/events";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
+import { loadTree, showUpTo, versionsOf } from "./versions";
 
 export interface Conversation {
   id: string;
@@ -15,6 +16,13 @@ export interface Conversation {
   share_slug: string | null;
   created_at: number;
   updated_at: number;
+  /** An answer came while the chat was not open. */
+  unread: number;
+  /** Not listed or searchable, no memory, and deleted when it ends. */
+  temporary: number;
+  branched_from: string | null;
+  /** Only in lists: a turn is running now. */
+  running?: number;
 }
 
 export interface MessageRow {
@@ -28,6 +36,8 @@ export interface MessageRow {
   status: string;
   rating: number | null;
   created_at: number;
+  parent_id: string | null;
+  hidden: number;
 }
 
 export interface MessageView {
@@ -38,6 +48,8 @@ export interface MessageView {
   status: string;
   rating: number | null;
   createdAt: number;
+  /** Every version of this message, oldest first, when there is more than one. */
+  versions?: string[];
 }
 
 export function parseParts(row: MessageRow): Part[] {
@@ -66,6 +78,8 @@ export async function createConversation(input: {
   title: string;
   model: string;
   projectId?: string | null;
+  temporary?: boolean;
+  branchedFrom?: string;
 }): Promise<Conversation> {
   const db = await getDb();
   if (input.projectId) await requireProject(input.userId, input.projectId);
@@ -73,10 +87,20 @@ export async function createConversation(input: {
   const id = nanoid();
   await db
     .prepare(
-      `INSERT INTO conversations (id, user_id, title, model, project_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO conversations (id, user_id, title, model, project_id, created_at, updated_at, temporary, branched_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, input.userId, input.title, input.model, input.projectId ?? null, now, now)
+    .bind(
+      id,
+      input.userId,
+      input.title,
+      input.model,
+      input.projectId ?? null,
+      now,
+      now,
+      input.temporary ? 1 : 0,
+      input.branchedFrom ?? null,
+    )
     .run();
   return requireConversation(input.userId, id);
 }
@@ -97,8 +121,9 @@ export async function listConversations(
 ): Promise<Conversation[]> {
   const { results } = await (await getDb())
     .prepare(
-      `SELECT * FROM conversations
-        WHERE user_id = ?1 AND is_archived = ?2 AND (?3 IS NULL OR project_id = ?3)
+      `SELECT *, EXISTS (SELECT 1 FROM runs r WHERE r.conversation_id = conversations.id AND r.status = 'running') AS running
+         FROM conversations
+        WHERE user_id = ?1 AND temporary = 0 AND is_archived = ?2 AND (?3 IS NULL OR project_id = ?3)
         ORDER BY is_pinned DESC, updated_at DESC LIMIT 200`,
     )
     .bind(userId, filter.archived ? 1 : 0, filter.projectId ?? null)
@@ -132,7 +157,8 @@ export async function deleteConversation(userId: string, id: string): Promise<vo
 }
 
 export async function setShared(userId: string, id: string, shared: boolean): Promise<string | null> {
-  await requireConversation(userId, id);
+  const chat = await requireConversation(userId, id);
+  if (chat.temporary) throw new HttpError(400, "A temporary chat cannot be shared.", "temporary");
   // A new link each time, so turning sharing off retires the old one for good.
   const slug = shared ? nanoid(16) : null;
   await (await getDb())
@@ -149,12 +175,20 @@ export async function getShared(slug: string): Promise<Conversation | null> {
     .first<Conversation>();
 }
 
+/** The messages being shown. Other versions of them are left out. */
 export async function getMessages(conversationId: string): Promise<MessageRow[]> {
   const { results } = await (await getDb())
-    .prepare("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC")
+    .prepare("SELECT * FROM messages WHERE conversation_id = ? AND hidden = 0 ORDER BY created_at ASC, rowid ASC")
     .bind(conversationId)
     .all<MessageRow>();
   return results;
+}
+
+/** The messages being shown, and which of them have other versions. */
+export async function getMessageViews(conversationId: string): Promise<MessageView[]> {
+  const [rows, tree] = await Promise.all([getMessages(conversationId), loadTree(await getDb(), conversationId)]);
+  const versions = versionsOf(tree);
+  return rows.map((row) => ({ ...messageView(row), versions: versions.get(row.id) }));
 }
 
 export async function saveMessage(input: {
@@ -165,6 +199,8 @@ export async function saveMessage(input: {
   parts: Part[];
   model?: string;
   status?: string;
+  /** The message it follows, "" for none. Left out, it follows the last one shown. */
+  parentId?: string;
 }): Promise<string> {
   const db = await getDb();
   const id = input.id ?? nanoid();
@@ -172,8 +208,9 @@ export async function saveMessage(input: {
   await db.batch([
     db
       .prepare(
-        `INSERT INTO messages (id, conversation_id, role, content, model, parts, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO messages (id, conversation_id, role, content, model, parts, status, created_at, parent_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, COALESCE(?9, (SELECT id FROM messages
+           WHERE conversation_id = ?2 AND hidden = 0 ORDER BY created_at DESC, rowid DESC LIMIT 1), ''))`,
       )
       .bind(
         id,
@@ -184,19 +221,20 @@ export async function saveMessage(input: {
         JSON.stringify(input.parts),
         input.status ?? "complete",
         now,
+        input.parentId ?? null,
       ),
     db.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").bind(now, input.conversationId),
   ]);
   return id;
 }
 
-/** Drops a message and everything after it, for editing and trying again. */
-export async function truncateFrom(conversationId: string, messageId: string): Promise<void> {
-  const rows = await getMessages(conversationId);
-  const index = rows.findIndex((row) => row.id === messageId);
-  if (index === -1) throw new HttpError(404, "That message does not exist.", "not_found");
+/** Hides a message and what follows it, so a new version can take its place. Returns the message before it. */
+export async function setAside(conversationId: string, messageId: string): Promise<string> {
   const db = await getDb();
-  await db.batch(rows.slice(index).map((row) => db.prepare("DELETE FROM messages WHERE id = ?").bind(row.id)));
+  const node = (await loadTree(db, conversationId)).find((n) => n.id === messageId && !n.hidden && n.role === "user");
+  if (!node) throw new HttpError(404, "That message does not exist.", "not_found");
+  await showUpTo(db, conversationId, node.parent);
+  return node.parent;
 }
 
 export async function rateMessage(userId: string, messageId: string, rating: -1 | 0 | 1) {
@@ -231,7 +269,8 @@ export async function searchMessages(userId: string, query: string): Promise<Sea
     .prepare(
       `SELECT s.conversation_id, c.title, snippet(message_search, 0, '', '', ' … ', 18) AS snippet
          FROM message_search s JOIN conversations c ON c.id = s.conversation_id
-        WHERE message_search MATCH ? AND s.user_id = ? ORDER BY rank LIMIT 60`,
+         JOIN messages m ON m.id = s.message_id
+        WHERE message_search MATCH ? AND s.user_id = ? AND m.hidden = 0 AND c.temporary = 0 ORDER BY rank LIMIT 60`,
     )
     .bind(match, userId)
     .all<SearchHit>();

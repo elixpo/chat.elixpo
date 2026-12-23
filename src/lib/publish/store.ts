@@ -66,7 +66,15 @@ export async function publish(
   const current = await publishedState(userId, artifactId);
   const artifact = await getArtifact(userId, artifactId, change.version ?? current?.version);
   const now = Date.now();
-  const { meta } = await (await getDb())
+  const db = await getDb();
+  const chat = await db
+    .prepare("SELECT c.temporary FROM artifacts a JOIN conversations c ON c.id = a.conversation_id WHERE a.id = ?")
+    .bind(artifactId)
+    .first<{ temporary: number }>();
+  if (chat?.temporary) {
+    throw new HttpError(400, "This chat is temporary, so nothing in it can be published.", "temporary");
+  }
+  const { meta } = await db
     .prepare(
       `INSERT INTO published (slug, artifact_id, user_id, version, title, indexed, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)

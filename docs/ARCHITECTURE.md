@@ -14,6 +14,7 @@ graph LR
   W --> Y[Elixpo Pay]
   W --> M[Elixpo Mails]
   K[Cron, every 6 hours] -->|model catalogue| W
+  S[Cron, every 5 minutes] -->|scheduled tasks| W
 ```
 
 ## A chat turn
@@ -22,7 +23,7 @@ graph LR
 2. `src/lib/agent/harness.ts` streams the model, runs the tools it asks for, and repeats until there is an answer or the pack's step limit is reached.
 3. Each event goes to the browser as one JSON line and is folded into the message by `applyEvent`. The same function builds the saved copy, so a reload shows what was streamed.
 4. When a model is missing, busy or failing before it has sent text, the next one in the pack takes over.
-5. Closing the page or pressing Stop ends the turn. What was written so far is kept.
+5. A Durable Object owns the running turn, so it goes on when the page is closed and any tab can join it. Stop ends it and keeps what was written. See [LIVE_TURNS.md](LIVE_TURNS.md).
 
 ## A voice call
 
