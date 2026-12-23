@@ -4,7 +4,7 @@ import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { creditsFor, isPlanId, PLANS, type Plan, type Usage } from "./plans";
 
-export type UsageKind = "text" | "search" | "image" | "video" | "audio" | "transcription";
+export type UsageKind = "text" | "search" | "image" | "video" | "audio" | "transcription" | "sandbox";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -55,7 +55,7 @@ export async function requireCredits(userId: string, plan: Plan, needed = 1): Pr
   }
 }
 
-/** Writes down what a call cost. The daily allowance pays first, then extra credits. */
+/** Writes down what a call cost. */
 export async function recordUsage(entry: {
   userId: string;
   kind: UsageKind;
@@ -64,6 +64,19 @@ export async function recordUsage(entry: {
   runId?: string;
 }): Promise<number> {
   const credits = creditsFor(entry.model, entry.usage);
+  await recordCredits({ ...entry, model: entry.model.id, credits });
+  return credits;
+}
+
+/** Charges credits for something. The daily allowance pays first, then extra credits. */
+export async function recordCredits(entry: {
+  userId: string;
+  kind: UsageKind;
+  /** The model or service that was used. */
+  model: string;
+  credits: number;
+  runId?: string;
+}): Promise<void> {
   const { dailyCredits } = await getPlan(entry.userId);
   // One statement, so two calls that end together cannot spend the same credits twice.
   await (await getDb())
@@ -77,12 +90,11 @@ export async function recordUsage(entry: {
       today(),
       nanoid(),
       entry.kind,
-      entry.model.id,
-      credits,
+      entry.model,
+      entry.credits,
       dailyCredits,
       entry.runId ?? null,
       Date.now(),
     )
     .run();
-  return credits;
 }
