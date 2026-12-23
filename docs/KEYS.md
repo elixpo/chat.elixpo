@@ -21,6 +21,8 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `CLOUDINARY_OAUTH_CLIENT_ID` | Cloudinary > Settings > Developers > OAuth Apps | Personal Cloudinary |
 | `CLOUDINARY_OAUTH_CLIENT_SECRET` | Same app | Personal Cloudinary |
 | `CLOUDINARY_CONNECTION_ENCRYPTION_KEY` | `openssl rand -base64 32`. Do not reuse the one from blogs.elixpo | Personal Cloudinary |
+| `CONNECTOR_ENCRYPTION_KEY` | `openssl rand -base64 32`. Without it, the Cloudinary connection key above is used | Connected apps |
+| `LIXBLOGS_OAUTH_CLIENT_ID` | Optional, see [CONNECTORS.md](CONNECTORS.md) | LixBlogs sign-in instead of a pasted token |
 | `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, voice calls, daily shows |
 
 ## Addresses to register
@@ -29,6 +31,7 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 |---|---|
 | Accounts OAuth app, redirect | `https://chat.elixpo.com/api/auth/callback` |
 | Accounts webhook: `user.updated`, `user.deleted`, `app.revoked` | `https://chat.elixpo.com/api/webhooks/accounts` |
+| Accounts OAuth app for LixBlogs, redirect | `https://chat.elixpo.com/api/connectors/callback` |
 | Elixpo Pay webhook: `entitlement.updated` | `https://chat.elixpo.com/api/webhooks/pay` |
 | Elixpo Pay webhook on `chat_credits`: `payment.captured` | `https://chat.elixpo.com/api/webhooks/pay?product=credits` |
 | Cloudinary OAuth app, redirect | `https://chat.elixpo.com/api/integrations/cloudinary/callback` |

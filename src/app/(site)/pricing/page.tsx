@@ -25,6 +25,7 @@ const ROWS: [label: string, value: (plan: Plan) => string | boolean][] = [
   ["Video", (plan) => plan.video],
   ["Voice calls, dictation and reading aloud", () => true],
   ["Projects, memory and artifacts", () => true],
+  ["Connected apps, such as LixBlogs", () => true],
   ["Your own Cloudinary storage", () => true],
 ];
 

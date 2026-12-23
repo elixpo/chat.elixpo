@@ -1,4 +1,15 @@
-import { AppWindow, FileText, FolderClosed, Globe, ImageIcon, MessageSquare, Mic, Share2, Smile } from "lucide-react";
+import {
+  AppWindow,
+  FileText,
+  FolderClosed,
+  Globe,
+  ImageIcon,
+  MessageSquare,
+  Mic,
+  Plug,
+  Share2,
+  Smile,
+} from "lucide-react";
 import Link from "next/link";
 import { pageMetadata } from "@/lib/site";
 
@@ -113,6 +124,19 @@ const FEATURES = [
     ],
     action: "Start talking",
     href: "/chat/new",
+  },
+  {
+    icon: Plug,
+    name: "Connected apps",
+    text: "Let it work where your work is.",
+    points: [
+      "Draft, revise and publish on LixBlogs",
+      "Draw on a LixSketch canvas you choose",
+      "Add other services through their MCP server",
+      "It asks before it changes anything",
+    ],
+    action: "Connect an app",
+    href: "/settings?section=connectors",
   },
   {
     icon: Share2,

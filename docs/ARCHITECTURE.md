@@ -61,6 +61,7 @@ Both speak the same events, so the interface does not change. The edge lane adds
 - Every API route checks the session and ownership itself. The middleware is only a convenience.
 - Requests from another site are refused. Limits are counted in D1.
 - `read_page` opens public addresses only, checks every redirect, and only opens addresses the user, a search or an opened page supplied. A page cannot make the agent send data to an address it invented.
+- Connected apps: a tool that changes something waits for the person. See [CONNECTORS.md](CONNECTORS.md).
 - Artifacts run in a sandboxed frame with no network, cookies or storage.
 - Uploads are typed by their contents. HTML and SVG are never served as pages.
 - Webhooks are verified by signature and time. An older payment event cannot undo a newer one.

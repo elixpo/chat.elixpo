@@ -20,7 +20,7 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Own file storage | No | No | Yes, Cloudinary |
 | Realtime voice | Yes | Yes | Yes. No camera |
 | Running code | Yes | Yes | Planned |
-| Connectors and MCP | Yes | Yes | Planned |
+| Connectors and MCP | Yes | Yes | Yes. Remote MCP servers, LixBlogs, LixSketch |
 | Skills | Yes | Yes | Planned |
 | Scheduled tasks | Yes | Yes | Planned |
 | Deep research reports | Yes | Yes | Planned. The Deep pack runs up to 20 steps |

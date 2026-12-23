@@ -60,6 +60,8 @@ history, and that repository stays archived.
   run, edit and download them.
 - **🗂️ Keep work together.** Projects share files and instructions. The library holds everything
   you made or attached.
+- **🔌 Connect your apps.** Write for LixBlogs, draw on a LixSketch canvas, or add any remote MCP
+  server. It asks before it changes anything.
 - **⚡ Choose the effort.** Four model packs: Quick, Balanced, Deep and Code. If a model fails,
   the next one in the pack takes over.
 - **🔒 Store files in your own cloud.** Connect your Cloudinary account and new files go there

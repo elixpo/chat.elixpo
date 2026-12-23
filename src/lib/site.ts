@@ -113,6 +113,10 @@ export const HELP: { id: string; title: string; questions: Question[] }[] = [
         a: "Yes, in the browser. Every page is laid out for phones, and you can talk or dictate instead of typing.",
       },
       {
+        q: "Can it write to my blog or canvas?",
+        a: "Yes. Connect LixBlogs, a LixSketch canvas or another app in Settings, under Connected apps. Before it changes anything there, it shows you what it will do and waits for your answer. Publishing asks every time.",
+      },
+      {
         q: "How do I talk to it?",
         a: "Press the round button in an empty message box and allow the microphone. Speak normally and interrupt whenever you like. The call is saved as a chat. To speak a message instead of typing it, press the microphone button.",
       },

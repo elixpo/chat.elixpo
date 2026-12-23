@@ -60,6 +60,12 @@ export default function Page() {
             During a voice call, your microphone is sent to the voice model until you end the call. The sound is not
             stored by this app. What was said is saved as text in your chats.
           </p>
+          <h2 id="connected">Connected apps</h2>
+          <p>
+            When you connect an app, its key is stored encrypted. While you chat, what the app returns is sent to the
+            model that answers you. A connected LixSketch canvas includes the key that opens that canvas. Disconnecting
+            an app deletes its key here at once.
+          </p>
           <h2 id="sharing">Sharing</h2>
           <p>
             Chats are private until you create a link. A shared chat shows its messages, generated media and artifacts
