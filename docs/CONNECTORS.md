@@ -6,21 +6,34 @@ A person connects apps in Settings, under Connected apps. Their tools are then o
 |---|---|---|
 | LixBlogs | A personal token, or a sign-in through Elixpo Accounts | `src/lib/connectors/blogs.ts` |
 | LixSketch | The configuration LixSketch shows for one canvas | `src/lib/connectors/sketch.ts` |
-| Any remote MCP server | Its address, then a sign-in or a token | `src/lib/connectors/mcp.ts` |
+| An app from the list under "More apps" | A sign-in at that app, a token, or nothing | `src/lib/connectors/directory.ts` |
+| Any other remote MCP server | Its address, then a sign-in or a token | `src/lib/connectors/mcp.ts` |
 
 ## Rules
 
 - A tool that only reads runs at once. For an MCP server, that is a tool it marks with `readOnlyHint`. Every other tool asks first.
+- For each tool of an MCP server a person can choose a stricter rule in Settings: "Ask first" or "Off". A tool that can make changes always asks, so it has no "Allowed".
 - The answers are "once", "always in this chat" and "no". No answer within five minutes counts as no. The page can be closed meanwhile: the question is there again when the chat is opened. A scheduled task has nobody to ask, so the answer is always no.
 - Publishing a post, and changing one that is already public, ask every time.
 - Posts are saved with the version that was read, so a change made elsewhere is not lost.
 - A post with blocks the Markdown converter cannot write is not rewritten. The person gets the text to paste.
-- The tool list of an MCP server is stored when it is connected. Connect it again to pick up new tools.
+- The tool list of an MCP server is stored when it is connected. "Refresh tools" in Settings reads it again. Rules are kept.
+- When an app no longer accepts its key, Settings shows "Sign in again". Signing in again keeps the rules.
+- A chat is given at most 100 tools from all apps together. Settings says so when more are on.
 - Text from an app is information. Addresses in it are not added to the ones `read_page` may open.
 - Only public HTTPS addresses can be connected, and redirects are refused.
 - Keys are encrypted for their owner with `CONNECTOR_ENCRYPTION_KEY`.
 
 A server decides which of its own tools are marked as reading. Connecting one means trusting it with that.
+
+## Adding an app to the list
+
+Add it to `src/lib/connectors/directory.ts`. Check first that:
+
+1. The address answers an MCP `initialize` call and is run by the company itself.
+2. Its sign-in server has a `registration_endpoint` that accepts new apps. If it has none, give `token` with the page where a person makes one.
+
+On 23 December 2026 the addresses in the list answered. A full sign-in was not tried with any of them, so try each once after launch.
 
 ## Setting up LixBlogs sign-in
 

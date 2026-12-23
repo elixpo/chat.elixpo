@@ -1,4 +1,5 @@
 import { ToolInputError } from "@/lib/agent/tools";
+import { getEnv } from "@/lib/server/env";
 import type { RemoteTool } from "./store";
 
 const VERSION = "2025-06-18";
@@ -29,7 +30,9 @@ export class McpClient {
   ) {}
 
   private async send(message: object): Promise<Response> {
-    const response = await fetch(this.address, {
+    // Browser tests answer for every server themselves.
+    const standIn = process.env.NODE_ENV === "production" ? undefined : (await getEnv()).CONNECTORS_BASE_URL;
+    const response = await fetch(standIn ? `${standIn}/mcp?server=${encodeURIComponent(this.address)}` : this.address, {
       method: "POST",
       // Following a redirect would hand the token to another address.
       redirect: "manual",

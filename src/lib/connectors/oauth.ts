@@ -22,6 +22,9 @@ interface Pending extends OAuthClient {
 
 const TIMEOUT = 15_000;
 
+/** The sign-in server said no, which trying again will not change. */
+export class TokenRefused extends Error {}
+
 /** Connector servers must be public and use HTTPS. Redirects are refused so a server cannot point us elsewhere. */
 export function secureUrl(value: string): string {
   let url: URL;
@@ -49,7 +52,8 @@ export async function requestTokens(client: OAuthClient, grant: Record<string, s
   });
   const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   if (!response.ok || typeof data?.access_token !== "string") {
-    throw new Error(`Token request: HTTP ${response.status} ${String(data?.error ?? "")}`);
+    const text = `Token request: HTTP ${response.status} ${String(data?.error ?? "")}`;
+    throw response.status === 400 || response.status === 401 ? new TokenRefused(text) : new Error(text);
   }
   return {
     access: data.access_token,
@@ -150,6 +154,9 @@ export async function discover(address: string, challenge: string | null, origin
       "needs_token",
     );
   }
+  // Some servers only take apps that have a secret. The specification's default is "client_secret_basic".
+  const methods: unknown = server.token_endpoint_auth_methods_supported;
+  const method = Array.isArray(methods) && !methods.includes("none") ? "client_secret_post" : "none";
   const response = await fetch(secureUrl(server.registration_endpoint), {
     method: "POST",
     redirect: "manual",
@@ -160,7 +167,7 @@ export async function discover(address: string, challenge: string | null, origin
       redirect_uris: [callbackUrl(origin)],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
-      token_endpoint_auth_method: "none",
+      token_endpoint_auth_method: method,
     }),
   });
   const client = (await response.json().catch(() => null)) as { client_id?: string; client_secret?: string } | null;
