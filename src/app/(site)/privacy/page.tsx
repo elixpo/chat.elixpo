@@ -10,6 +10,7 @@ const SECTIONS = [
   ["stored", "What is stored"],
   ["processors", "Who processes it"],
   ["recordings", "Recordings"],
+  ["connected", "Connected apps"],
   ["sharing", "Sharing"],
   ["removing", "Removing your data"],
   ["cookies", "Cookies"],

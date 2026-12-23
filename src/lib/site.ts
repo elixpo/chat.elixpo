@@ -47,14 +47,14 @@ export const ELIXPO_APPS: (SiteLink & { text: string; with: string })[] = [
     label: "LixBlogs",
     note: "Write and publish",
     text: "A blog editor and a public home for your posts.",
-    with: "Draft a post in a chat, then publish it from the editor.",
+    with: "Connect it, then draft and publish a post from a chat.",
   },
   {
     href: "https://sketch.elixpo.com",
     label: "LixSketch",
     note: "Draw on a shared canvas",
     text: "An infinite canvas for diagrams and sketches, alone or with other people.",
-    with: "Ask for a diagram here and redraw it by hand there.",
+    with: "Connect a canvas, ask for a diagram and finish it by hand.",
   },
   {
     href: "https://search.elixpo.com",
