@@ -1967,6 +1967,12 @@ button.card:hover {
 .composer[data-drag="true"] {
   border: 1px dashed var(--blue);
 }
+.composer textarea:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .composer textarea {
   display: block;
   width: 100%;
