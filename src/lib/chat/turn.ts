@@ -7,6 +7,7 @@ import { complete, ProviderError, withFallback } from "@/lib/agent/pollinations"
 import { learnUrls, type ToolContext } from "@/lib/agent/tools";
 import type { SessionUser } from "@/lib/auth/session";
 import { getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
+import { connectorPrompt, connectorTools } from "@/lib/connectors";
 import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
 import { getDb } from "@/lib/server/env";
@@ -136,7 +137,13 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
-      const { messages, knownUrls, memoryEnabled } = await gather(user, conversation, request.focus);
+      const [{ messages, knownUrls, memoryEnabled }, connected] = await Promise.all([
+        gather(user, conversation, request.focus),
+        connectorTools(user.id),
+      ]);
+      if (connected.names.length) {
+        messages[0] = { role: "system", content: `${messages[0].content}\n\n${connectorPrompt(connected.names)}` };
+      }
       const context: ToolContext = {
         userId: user.id,
         plan,
@@ -146,6 +153,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         signal: controller.signal,
         memoryEnabled,
         knownUrls,
+        connected: connected.tools,
         addCredits: (n) => {
           credits += n;
         },
@@ -167,7 +175,9 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
 
     // A tool that was still running when the turn ended did not finish.
     parts = parts.map((part) =>
-      part.type === "tool" && part.state === "running" ? { ...part, state: "failed", note: "Stopped" } : part,
+      part.type === "tool" && (part.state === "running" || part.state === "asking")
+        ? { ...part, state: "failed", note: "Stopped", ask: undefined }
+        : part,
     );
     const status = failure ? "failed" : finish === "cancelled" ? "cancelled" : "completed";
     if (parts.length) {
@@ -282,7 +292,9 @@ export async function gather(user: SessionUser, conversation: Conversation, focu
   const history = await buildHistory(rows, assets, async (row) => toDataUri(await readMedia(row)));
 
   const knownUrls = new Set<string>();
-  for (const row of rows) learnUrls(row.content, knownUrls);
+  // A reply that used a connected app may repeat an address from it, so those are not trusted.
+  const usedApp = (parts: string | null) => /"name":"[a-z0-9_]+__/.test(parts ?? "");
+  for (const row of rows) if (row.role === "user" || !usedApp(row.parts)) learnUrls(row.content, knownUrls);
   for (const row of rows) {
     if (!row.parts) continue;
     for (const part of JSON.parse(row.parts) as Part[]) {
