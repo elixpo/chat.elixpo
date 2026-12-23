@@ -132,7 +132,12 @@ export function Library() {
                 <audio controls preload="none" src={assetUrl(item.id)} />
               </div>
             ) : (
-              <button type="button" className="gallery-open" onClick={() => setOpen(item)}>
+              <button
+                type="button"
+                className="gallery-open"
+                aria-label={`Open ${item.prompt || item.name}`}
+                onClick={() => setOpen(item)}
+              >
                 <Thumb item={item} />
               </button>
             )}
