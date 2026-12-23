@@ -13,6 +13,8 @@ import { modelsForPack } from "@/lib/models/registry";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
+import { settleRun } from "@/lib/tasks/settle";
+import { createTaskTool } from "@/lib/tasks/tool";
 import {
   type Conversation,
   createConversation,
@@ -277,7 +279,7 @@ export async function runPrepared(runId: string): Promise<Response> {
         signal: controller.signal,
         memoryEnabled,
         knownUrls,
-        connected: connected.tools,
+        connected: [...connected.tools, ...(request.unattended || conversation.temporary ? [] : [createTaskTool])],
         timeZone: request.timeZone,
         unattended: request.unattended,
         temporary: Boolean(conversation.temporary),
@@ -335,6 +337,7 @@ export async function runPrepared(runId: string): Promise<Response> {
         runId,
       )
       .run();
+    if (request.unattended) await settleRun(runId);
     // Opening the chat clears it.
     await db.prepare("UPDATE conversations SET unread = 1 WHERE id = ?").bind(conversation.id).run();
     const newTitle = title ? await title : undefined;

@@ -23,14 +23,18 @@ export default {
   async scheduled(event: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
     const path = JOBS[event.cron];
     if (!path) throw new Error(`No job for ${event.cron}`);
-    const response: Response = await app.fetch(
-      new Request(`${env.APP_URL ?? "https://chat.elixpo.com"}${path}`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
-      }),
-      env,
-      ctx,
-    );
-    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    // A job with a lot to do says there is more, and is called again.
+    for (let calls = 0, more = true; more && calls < 20; calls++) {
+      const response: Response = await app.fetch(
+        new Request(`${env.APP_URL ?? "https://chat.elixpo.com"}${path}`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
+        }),
+        env,
+        ctx,
+      );
+      if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+      more = ((await response.json()) as { more?: boolean }).more === true;
+    }
   },
 };
