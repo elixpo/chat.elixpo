@@ -1,7 +1,9 @@
 import { requireProject } from "@/lib/chat/db";
+import { documentType } from "@/lib/documents/shared";
+import { checkDocument, ensureDocument, saveDocument, WHOLE_FILE } from "@/lib/documents/store";
 import { getDb } from "@/lib/server/env";
 import { HttpError, json, rateLimit, withUser } from "@/lib/server/http";
-import { type AssetRow, assetRef, saveAsset } from "@/lib/server/storage";
+import { type AssetRow, assetRef, deleteAsset, saveAsset } from "@/lib/server/storage";
 import { checkUpload } from "@/lib/server/uploads";
 
 const SORTS: Record<string, string> = {
@@ -54,6 +56,8 @@ export const POST = withUser(async (request, user) => {
   if (typeof projectId === "string") await requireProject(user.id, projectId);
   const bytes = await file.arrayBuffer();
   const { mime, textContent } = checkUpload(file.name, file.type, new Uint8Array(bytes));
+  // The browser reads the text out of a document. Doing it here would pass the Worker's time limit.
+  const document = documentType(mime) ? checkDocument(await formJson(form.get("document"))) : null;
   const row = await saveAsset({
     userId: user.id,
     media: { bytes, mime },
@@ -63,5 +67,23 @@ export const POST = withUser(async (request, user) => {
     projectId: typeof projectId === "string" ? projectId : null,
     textContent,
   });
-  return json({ asset: assetRef(row) }, { status: 201 });
+  if (document) {
+    await saveDocument(user.id, row.id, document).catch(async (error) => {
+      await deleteAsset(user.id, row.id).catch(() => {});
+      throw error;
+    });
+  } else if ((textContent?.length ?? 0) > WHOLE_FILE) await ensureDocument(row);
+  const characters = document
+    ? document.pages.reduce((n, page) => n + page.text.length, 0)
+    : (textContent ?? "").length;
+  // A long file is indexed next, in steps: POST /api/documents/<id>/index.
+  return json({ asset: assetRef(row), index: characters > WHOLE_FILE }, { status: 201 });
 });
+
+async function formJson(value: FormDataEntryValue | null): Promise<unknown> {
+  try {
+    return JSON.parse(value instanceof File ? await value.text() : (value ?? ""));
+  } catch {
+    return null;
+  }
+}
