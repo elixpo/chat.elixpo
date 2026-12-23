@@ -397,11 +397,17 @@ export async function completions(request: Request): Promise<Response> {
   );
 }
 
+/**
+ * The status for a failure of the model provider. A 401 or 402 from there is
+ * about our key, not the caller's, who would sign out or stop over it.
+ */
+const upstreamStatus = (status: number) => ([400, 413, 422].includes(status) ? status : status >= 500 ? status : 502);
+
 /** Errors in the shape OpenAI clients read. */
 export function gatewayError(error: unknown): Response {
   const known = error instanceof HttpError || error instanceof ProviderError;
   if (!known) console.error("Gateway failed", error);
-  const status = known ? error.status : 500;
+  const status = error instanceof HttpError ? error.status : known ? upstreamStatus(error.status) : 500;
   const code = error instanceof HttpError ? error.code : "upstream_error";
   const text = known ? error.message : "Something went wrong. Try again.";
   return Response.json(

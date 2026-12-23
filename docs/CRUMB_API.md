@@ -35,6 +35,7 @@ Errors are `{"error": {"code", "message"}}`, except from `/device/token`. A 429 
 | 404 | No such session, also when it belongs to someone else |
 | 409 | The session is still working |
 | 413 | A chat request over 4 MiB |
+| 502, 503 | The model or its provider failed (`upstream_error`). A 401 or 402 is always about the caller, never about our account with the provider |
 | 429 | Over 120 chat requests a minute, or 30 exports in ten minutes |
 
 ## What an export holds
