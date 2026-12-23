@@ -29,4 +29,6 @@ interface CloudflareEnv {
   CLOUDINARY_OAUTH_CLIENT_SECRET?: string;
   CLOUDINARY_CONNECTION_ENCRYPTION_KEY?: string;
   CLOUDINARY_BASE_URL?: string;
+  /** Local only: answers for every web page. */
+  PAGES_BASE_URL?: string;
 }
