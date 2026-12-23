@@ -11,15 +11,16 @@ export default {
     if (isVoiceCall(request)) return handleVoice(request, env, ctx, (inner) => app.fetch(inner, env, ctx));
     return app.fetch(request, env, ctx);
   },
-  async scheduled(_event: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
+  async scheduled(event: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
+    const job = event.cron === "*/10 * * * *" ? "sandboxes" : "models";
     const response: Response = await app.fetch(
-      new Request(`${env.APP_URL ?? "https://chat.elixpo.com"}/api/cron/models`, {
+      new Request(`${env.APP_URL ?? "https://chat.elixpo.com"}/api/cron/${job}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
       }),
       env,
       ctx,
     );
-    if (!response.ok) throw new Error(`Model refresh: HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`Scheduled ${job}: HTTP ${response.status}`);
   },
 };

@@ -1,3 +1,4 @@
+import { discardAll } from "@/lib/sandbox/lifecycle";
 import { destroyFolder } from "./cloudinary";
 import { disconnect } from "./cloudinary-connection";
 import { getEnv } from "./env";
@@ -12,6 +13,7 @@ export async function eraseUser(userId: string): Promise<void> {
   if (stored) await destroyFolder(`${userFolder(userId)}/`);
   // Files in the person's own Cloudinary are theirs; only our access to them ends.
   await disconnect(userId);
+  await discardAll(userId);
 
   const byUser = (table: string) => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId);
   await env.DB.batch([
@@ -30,6 +32,11 @@ export async function eraseUser(userId: string): Promise<void> {
     byUser("credit_purchases"),
     byUser("connectors"),
     byUser("approvals"),
+    byUser("sandboxes"),
+    byUser("gateway_tokens"),
+    byUser("code_turns"),
+    byUser("code_sessions"),
+    byUser("github_accounts"),
     byUser("entitlements"),
     byUser("auth_sessions"),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
