@@ -14,3 +14,6 @@ CREATE TABLE research_runs (
 );
 CREATE INDEX idx_research_user_day ON research_runs(user_id, day);
 CREATE INDEX idx_research_run ON research_runs(run_id) WHERE run_id IS NOT NULL;
+
+-- A task that writes a research report each time.
+ALTER TABLE tasks ADD COLUMN research INTEGER NOT NULL DEFAULT 0;

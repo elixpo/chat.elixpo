@@ -4276,3 +4276,9 @@ kbd {
 .plan-card > :last-child {
   margin-bottom: 0;
 }
+.task-form .switch-row small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}

@@ -9,6 +9,7 @@ function read(args: Record<string, unknown>, ctx: ToolContext): TaskInput {
       title: args.title,
       prompt: args.instructions,
       repeat: args.repeat,
+      research: args.research_report,
       time: args.time,
       date: args.date,
       days,
@@ -42,6 +43,11 @@ export const createTaskTool: Tool = {
         description: "For weekly",
       },
       day_of_month: { type: "integer", minimum: 1, maximum: 31, description: "For monthly" },
+      research_report: {
+        type: "boolean",
+        description:
+          "True only when the user wants a full research report each time, with many sources. It costs more.",
+      },
       time_zone: { type: "string", description: "IANA name. Only when the user names another place." },
     },
     ["title", "instructions", "repeat", "time"],
@@ -53,7 +59,7 @@ export const createTaskTool: Tool = {
     await requireTaskRoom(ctx.userId, ctx.plan);
     return {
       title: `Schedule “${task.title}”?`,
-      text: `${whenText(task)} (${task.zone})\nUp to ${task.creditLimit} credits each time\n\n${task.prompt}`,
+      text: `${whenText(task)} (${task.zone})\n${task.research ? "Writes a research report. " : ""}Up to ${task.creditLimit} credits each time\n\n${task.prompt}`,
       action: "Schedule",
       always: false,
     };
