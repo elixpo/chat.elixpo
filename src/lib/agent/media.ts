@@ -1,4 +1,4 @@
-import { creditsFor, type Plan, type Usage } from "@/lib/billing/plans";
+import { costInPollen, creditsFor, type Plan, type Usage } from "@/lib/billing/plans";
 import type { UsageKind } from "@/lib/billing/usage";
 import { recordUsage, requireCredits } from "@/lib/billing/usage";
 import type { CatalogModel } from "@/lib/models/catalog";
@@ -48,7 +48,12 @@ async function make(
   if (job.model && (!route[0] || !job.accepts(route[0]))) {
     throw new HttpError(400, "That model cannot do this. Choose another one.", "bad_model");
   }
-  const candidates = route.filter(job.accepts);
+  // Some models are priced in units we cannot count up front. They would run at a loss, so they are left out.
+  const priced = (m: CatalogModel) => costInPollen(m, job.usage) > 0;
+  if (job.model && !priced(route[0])) {
+    throw new HttpError(400, "That model is not available here yet. Choose another one.", "bad_model");
+  }
+  const candidates = route.filter((m) => job.accepts(m) && priced(m));
   if (!candidates.length) throw new HttpError(503, "No model is available for this right now.");
   // Hold the dearest candidate's price, since a fallback may be the one that runs.
   await requireCredits(ctx.userId, ctx.plan, Math.max(...candidates.map((m) => creditsFor(m, job.usage))));

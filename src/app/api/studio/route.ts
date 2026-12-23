@@ -1,4 +1,4 @@
-import { isAspect, type MediaContext, makeEdit, makeImage, makeMusic, makeSpeech, makeVideo } from "@/lib/agent/media";
+import { isAspect, type MediaContext, makeEdit, makeImage, makeVideo } from "@/lib/agent/media";
 import { ProviderError } from "@/lib/agent/pollinations";
 import { getPlan } from "@/lib/billing/usage";
 import { HttpError, json, rateLimit, readJson, text, withUser } from "@/lib/server/http";
@@ -25,10 +25,6 @@ export const POST = withUser(async (request, user) => {
             : makeImage(ctx, { prompt, aspect, model });
         case "video":
           return makeVideo(ctx, { prompt, seconds, aspect, model, frameId: references[0] });
-        case "speech":
-          return makeSpeech(ctx, { text: prompt, model, voice: text(body.voice, "Voice", 60, false) || undefined });
-        case "music":
-          return makeMusic(ctx, { prompt, seconds, model });
         default:
           throw new HttpError(400, "Choose what to make.", "bad_request");
       }

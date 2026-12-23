@@ -11,6 +11,7 @@ export const GET = withUser(async (request, user) => {
     .prepare(
       `SELECT * FROM assets WHERE user_id = ?1 AND (?2 IS NULL OR kind = ?2)
          AND (?3 IS NULL OR project_id = ?3) AND (?4 IS NULL OR origin = ?4) AND created_at < ?5
+         AND (?6 IS NULL OR instr(lower(name || ' ' || COALESCE(prompt, '')), ?6) > 0)
        ORDER BY created_at DESC LIMIT 60`,
     )
     .bind(
@@ -19,6 +20,7 @@ export const GET = withUser(async (request, user) => {
       query.get("project"),
       query.get("origin"),
       Number(query.get("before")) || Number.MAX_SAFE_INTEGER,
+      query.get("q")?.trim().toLowerCase().slice(0, 100) || null,
     )
     .all<AssetRow>();
   return json({
