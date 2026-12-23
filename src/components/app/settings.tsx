@@ -5,6 +5,8 @@ import {
   ArrowUpRight,
   Brain,
   CreditCard,
+  DatabaseBackup,
+  Download,
   HardDrive,
   LogOut,
   Palette,
@@ -43,6 +45,7 @@ const SECTIONS = [
   { id: "connectors", label: "Connected apps", icon: Plug },
   { id: "storage", label: "File storage", icon: HardDrive },
   { id: "archived", label: "Archived chats", icon: Archive },
+  { id: "data", label: "Your data", icon: DatabaseBackup },
   { id: "account", label: "Account", icon: UserRound },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -116,6 +119,7 @@ export function SettingsView({ section: asked }: { section?: string }) {
           {section === "connectors" && <ConnectorsPanel />}
           {section === "storage" && <StoragePanel />}
           {section === "archived" && <Archived />}
+          {section === "data" && <YourData />}
           {section === "account" && (
             <>
               <AccountSection />
@@ -553,6 +557,49 @@ function Archived() {
         ))}
       </ul>
     </section>
+  );
+}
+
+function YourData() {
+  const remove = async () => {
+    const yes = await confirm({
+      title: "Delete all chats?",
+      text: "This also deletes archived chats, shared links, and artifacts with their public pages. It cannot be undone. Files in your library, projects, memories and code sessions stay.",
+      action: "Delete all chats",
+      danger: true,
+    });
+    if (!yes) return;
+    api<{ deleted: number }>("/api/chats", { method: "DELETE" })
+      .then(({ deleted }) => {
+        toast.success(deleted === 1 ? "One chat was deleted." : `${deleted.toLocaleString()} chats were deleted.`);
+        window.dispatchEvent(new Event("chats-changed"));
+      })
+      .catch(fail);
+  };
+  return (
+    <>
+      <section className="panel">
+        <h2>Download your data</h2>
+        <p className="muted">
+          One JSON file with your chats, artifacts, projects, memories, skills, tasks, code sessions and credit use.
+          Pictures and other files are listed in it. Download those from your library. Keys of connected apps are left
+          out.
+        </p>
+        <a className="btn btn-dark" href="/api/export" download>
+          <Download size={16} /> Download
+        </a>
+      </section>
+      <section className="panel">
+        <h2>Delete all chats</h2>
+        <p className="muted">
+          Files in your library, projects, memories and code sessions stay. To erase everything, delete your Elixpo
+          account.
+        </p>
+        <button type="button" className="btn btn-danger" onClick={remove}>
+          <Trash2 size={16} /> Delete all chats
+        </button>
+      </section>
+    </>
   );
 }
 

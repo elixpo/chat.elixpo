@@ -1,4 +1,5 @@
 import { listConversations } from "@/lib/chat/db";
+import { removeAllChats } from "@/lib/chat/remove";
 import { json, withUser } from "@/lib/server/http";
 
 export const GET = withUser(async (request, user) => {
@@ -10,3 +11,6 @@ export const GET = withUser(async (request, user) => {
     }),
   });
 });
+
+/** Deletes all chats. */
+export const DELETE = withUser(async (_request, user) => json({ deleted: await removeAllChats(user.id) }));
