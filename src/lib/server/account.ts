@@ -20,6 +20,8 @@ export async function eraseUser(userId: string): Promise<void> {
     ).bind(userId),
     byUser("artifacts"),
     byUser("runs"),
+    byUser("document_parts"),
+    byUser("documents"),
     byUser("assets"),
     byUser("image_generations"),
     byUser("conversation_pins"),
