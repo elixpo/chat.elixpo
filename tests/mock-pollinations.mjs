@@ -295,7 +295,8 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
       const researched = researchReply(body.messages);
       const wide = search && textOf(body.messages[0]?.content).includes("original and official sources");
       if (researched || wide) {
-        await wait(research.hold || delay * 20);
+        // A question with "slowly" leaves a browser test time to reload.
+        await wait(research.hold || (/slowly/.test(asked) ? 1500 : delay * 20));
         return json({
           choices: [{ message: { content: researched ?? "Two pages help." } }],
           ...(wide ? { citations: researchSearch() } : {}),

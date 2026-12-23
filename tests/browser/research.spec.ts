@@ -80,3 +80,37 @@ test("a plan can be cancelled", async ({ page }) => {
   await expect(card).toHaveAttribute("data-state", "cancelled");
   await shot(page, "research-cancelled");
 });
+
+test("a run goes on through a reload and can still be stopped", async ({ page }) => {
+  const card = await plan(page);
+  await card.getByRole("button", { name: "Edit" }).click();
+  await card.getByRole("textbox", { name: "Question 1" }).fill("Which reefs were mapped slowly?");
+  await card.getByRole("textbox", { name: "Question 2" }).fill("Which sensors sink slowly?");
+  await card.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /credits/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Researching", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText("Stopped", { exact: true }).last()).toBeVisible();
+  await expect(card).toHaveAttribute("data-state", "started");
+});
+
+test("a task can write a research report @phone", async ({ page }) => {
+  for (const task of (await (await page.request.get("/api/tasks")).json()).tasks) {
+    await page.request.delete(`/api/tasks/${task.id}`);
+  }
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).click();
+  const form = page.getByRole("dialog", { name: "New task" });
+  await form.getByRole("textbox", { name: "Name" }).fill("Ocean report");
+  await form.getByRole("textbox", { name: "What to do" }).fill("What is new in ocean exploration?");
+  await form.getByRole("checkbox", { name: /Write a research report/ }).check();
+  await form.getByRole("checkbox", { name: /Write a research report/ }).scrollIntoViewIfNeeded();
+  await shot(page, "research-task");
+  await form.getByRole("button", { name: "Schedule" }).click();
+  await page.getByRole("button", { name: "Run now" }).click();
+  await page.getByRole("link", { name: /Watch it|Last result/ }).click();
+  await expect(page.locator(".plan-card")).toHaveAttribute("data-state", "started");
+  await expect(page.getByText(/The report is ready, with \d+ sources/)).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator(".plan-card").getByRole("button")).toHaveCount(0);
+});
