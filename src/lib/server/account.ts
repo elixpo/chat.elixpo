@@ -28,6 +28,8 @@ export async function eraseUser(userId: string): Promise<void> {
     byUser("memories"),
     byUser("usage_ledger"),
     byUser("credit_purchases"),
+    byUser("connectors"),
+    byUser("approvals"),
     byUser("entitlements"),
     byUser("auth_sessions"),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
