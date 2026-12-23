@@ -1,7 +1,11 @@
-import type { Metadata } from "next";
 import { NewsPlayer } from "@/components/site/news-player";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = { title: "News", description: "A short spoken summary of today's stories." };
+export const metadata = pageMetadata(
+  "/news",
+  "News",
+  "A short spoken summary of the day, with a link to where it came from.",
+);
 
 export default function Page() {
   return (

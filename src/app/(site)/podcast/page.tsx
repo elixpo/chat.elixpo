@@ -1,7 +1,11 @@
-import type { Metadata } from "next";
 import { PodcastPlayer } from "@/components/site/podcast-player";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Podcast", description: "The latest Elixpo podcast episode." };
+export const metadata = pageMetadata(
+  "/podcast",
+  "Podcast",
+  "The latest Elixpo podcast episode, with its pictures and transcript.",
+);
 
 export default function Page() {
   return (
