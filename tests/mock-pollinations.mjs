@@ -6,12 +6,14 @@
  * The last user message picks the behaviour: "search", "draw", "app", "speak",
  * "remember", "slow", "down" (first model fails), anything else is plain text.
  *
+ * It also runs sandboxes and answers for GitHub: see mock-sandbox.mjs.
  * It also answers for Cloudinary: set CLOUDINARY_BASE_URL to the same address.
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
+import { mockGithub, mockSandboxes } from "./mock-sandbox.mjs";
 
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -67,7 +69,39 @@ export function wav() {
 
 const PAGE = `<style>body{font:18px sans-serif;padding:32px}button{padding:10px 18px}</style><h1>Counter</h1><button id="b">Clicked 0 times</button><script>let n=0;b.onclick=()=>{b.textContent="Clicked "+(++n)+" times"}</script>`;
 
+/** Reads a CSV, drops incomplete rows, saves the rest and draws a bar chart, with the standard library only. */
+const ANALYSIS = `import csv, struct, zlib
+from pathlib import Path
+
+rows = list(csv.DictReader(open("sales.csv")))
+clean = [r for r in rows if r["amount"].strip()]
+with open("sales-clean.csv", "w", newline="") as out:
+    writer = csv.DictWriter(out, rows[0].keys())
+    writer.writeheader()
+    writer.writerows(clean)
+
+totals = [(r["region"], float(r["amount"])) for r in clean]
+top = max(value for _, value in totals)
+width, height = 90 * len(totals) + 40, 260
+image = [bytearray(b"\\xff" * width * 3) for _ in range(height)]
+for i, (_, value) in enumerate(totals):
+    for y in range(height - 20 - int(200 * value / top), height - 20):
+        for x in range(40 + i * 90, 100 + i * 90):
+            image[y][x * 3 : x * 3 + 3] = b"\\x3a\\x65\\xc7"
+chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+raw = b"".join(b"\\0" + bytes(row) for row in image)
+Path("sales.png").write_bytes(
+    b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+)
+print(f"Kept {len(clean)} of {len(rows)} rows")
+for region, value in totals:
+    print(f"{region:<8}{value:>8.0f}")`;
+
 const PLANS = {
+  analyse: [{ name: "run_python", args: { purpose: "Clean the sales and chart them", code: ANALYSIS } }],
+  count: [{ name: "run_python", args: { code: "n = globals().get('n', 0) + 1\nprint('n is', n)" } }],
+  forever: [{ name: "run_python", args: { code: "while True: pass" } }],
   search: [{ name: "web_search", args: { query: "latest ocean exploration news" } }],
   draw: [{ name: "generate_image", args: { prompt: "A yellow sun over a blue sea", aspect: "square" } }],
   app: [{ name: "create_artifact", args: { title: "Click counter", kind: "html", content: PAGE } }],
@@ -82,6 +116,9 @@ const PLANS = {
   remember: [{ name: "remember", args: { fact: "Prefers metric units" } }],
 };
 const ANSWERS = {
+  analyse: "I removed the row with no amount and charted the rest. The cleaned file is ready to download.",
+  count: "Counted.",
+  forever: "It took too long.",
   search:
     "Two findings stand out.\n\n| Topic | Source |\n|---|---|\n| New reef mapped | [Example](https://example.com/reef) |\n| Deep sea sensors | [Example](https://example.org/sensors) |\n\nBoth were published this month.",
   draw: "Here is the picture, with a warm sun over calm water.",
@@ -225,6 +262,8 @@ function mockBlogs() {
 }
 
 export function startMock(port = 4010, { delay = 12 } = {}) {
+  const sandboxes = mockSandboxes();
+  const github = mockGithub(sandboxes.state.demo);
   const requests = [];
   const cloudinary = mockCloudinary();
   const blogs = mockBlogs();
@@ -237,6 +276,7 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(JSON.stringify(body));
     };
+    if (await sandboxes.handle(request, raw, response)) return;
     const cloud = await cloudinary.handle(request, raw);
     if (cloud) {
       response.writeHead(cloud.status, Object.fromEntries(cloud.headers));
@@ -246,6 +286,12 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
     const body = isJson && raw.length ? JSON.parse(raw) : {};
     const blog = blogs.handle(request, body);
     if (blog) return json(await blog.json(), blog.status);
+    const code = github.handle(request, body);
+    if (code) {
+      github.state.headers.push(request.headers.authorization);
+      response.writeHead(code.status, Object.fromEntries(code.headers));
+      return response.end(Buffer.from(await code.arrayBuffer()));
+    }
     requests.push({ method: request.method, url: request.url, body });
 
     if (path === "/v1/images/generations" || path === "/v1/images/edits") {
@@ -313,13 +359,19 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
         requests,
         cloudinary: cloudinary.state,
         posts: blogs.posts,
-        close: () => new Promise((r) => server.close(r)),
+        sandboxes: sandboxes.state,
+        github: github.state,
+        close: () => {
+          sandboxes.close();
+          return new Promise((r) => server.close(r));
+        },
       }),
     );
   });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const { url } = await startMock(Number(process.env.PORT) || 4010);
+  const { url, close } = await startMock(Number(process.env.PORT) || 4010);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => close().finally(() => process.exit(0)));
   console.log(`Mock Pollinations at ${url}`);
 }
