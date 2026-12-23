@@ -27,6 +27,8 @@ import { CopyButton, Markdown } from "./markdown";
 const TOOL_LABELS: Record<string, string> = {
   web_search: "Searched the web",
   read_page: "Read a page",
+  search_files: "Searched the files",
+  read_file_pages: "Read a file",
   generate_image: "Made an image",
   edit_image: "Edited an image",
   generate_video: "Made a video",

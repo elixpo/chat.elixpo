@@ -3849,3 +3849,94 @@ kbd {
     animation-duration: 1.6s !important;
   }
 }
+
+/* Documents: files with pages, and the places replies cite in them */
+.attachment-step small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.cite {
+  display: inline;
+  color: var(--blue);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.doc-view {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.doc-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  font-size: 0.82rem;
+}
+.doc-bar form {
+  font-variant-numeric: tabular-nums;
+}
+.doc-bar .input {
+  display: inline-block;
+  width: 3.6rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.5rem;
+  font-size: 0.82rem;
+  text-align: center;
+}
+.doc-bar .segmented {
+  margin-left: auto;
+}
+.doc-bar .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.doc-body {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--paper-deep);
+}
+.doc-page {
+  display: grid;
+  justify-items: center;
+}
+.doc-page canvas {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.doc-text,
+.doc-body .markdown {
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+.doc-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.viewer-media[data-document="true"] {
+  place-items: stretch;
+  height: min(700px, 82vh);
+  padding: 0;
+}
+@media (max-width: 760px) {
+  .viewer-media[data-document="true"] {
+    height: 60vh;
+  }
+}
