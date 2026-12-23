@@ -13,10 +13,14 @@ import { modelsForPack } from "@/lib/models/registry";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
+import { activeSkills } from "@/lib/skills/store";
+import { skillsForTurn } from "@/lib/skills/tools";
+import type { SkillRef } from "@/lib/skills/types";
 import {
   type Conversation,
   createConversation,
   getMessages,
+  parseParts,
   requireConversation,
   requireProject,
   saveMessage,
@@ -34,6 +38,8 @@ export interface TurnRequest {
   focus?: Focus;
   text: string;
   attachments: string[];
+  /** The id of a skill to follow for this message. It must be switched on. */
+  skill?: string;
   /** Replace this user message and everything after it. */
   editMessageId?: string;
   /** Answer the last user message again. */
@@ -85,6 +91,18 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
   if (!models.length) throw new HttpError(503, "No model in this pack is available right now.");
 
   const attachments = await getAssets(user.id, request.attachments);
+  let skill: SkillRef | undefined;
+  if (request.skill) {
+    const projectId = request.conversationId
+      ? (await requireConversation(user.id, request.conversationId)).project_id
+      : (request.projectId ?? null);
+    const found = (await activeSkills(user.id, projectId)).find((s) => s.id === request.skill);
+    // An edited message may name a skill that has been switched off since. It is then sent without it.
+    if (!found && !request.editMessageId) {
+      throw new HttpError(400, "That skill is not switched on here.", "skill_off");
+    }
+    if (found) skill = { id: found.id, name: found.name };
+  }
   const isNew = !request.conversationId;
   const conversation: Conversation = request.conversationId
     ? await requireConversation(user.id, request.conversationId)
@@ -100,9 +118,12 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     const lastUser = rows.map((row) => row.role).lastIndexOf("user");
     if (lastUser === -1) throw new HttpError(400, "There is no message to answer again.");
     if (rows[lastUser + 1]) await truncateFrom(conversation.id, rows[lastUser + 1].id);
+    const used = parseParts(rows[lastUser]).find((part) => part.type === "skill");
+    if (used?.type === "skill") skill = used.skill;
   } else {
     if (request.editMessageId) await truncateFrom(conversation.id, request.editMessageId);
     const parts: Part[] = [
+      ...(skill ? [{ type: "skill" as const, skill }] : []),
       ...attachments.map((row) => ({ type: "asset" as const, asset: assetRef(row) })),
       ...(request.text ? [{ type: "text" as const, text: request.text }] : []),
     ];
@@ -137,10 +158,12 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
-      const [{ messages, knownUrls, memoryEnabled }, connected] = await Promise.all([
+      const [{ messages, knownUrls, memoryEnabled }, connected, skills] = await Promise.all([
         gather(user, conversation, request.focus),
         connectorTools(user.id),
+        skillsForTurn(user.id, conversation.project_id, skill),
       ]);
+      if (skills.prompt) messages[0] = { role: "system", content: `${messages[0].content}\n\n${skills.prompt}` };
       if (connected.names.length) {
         messages[0] = { role: "system", content: `${messages[0].content}\n\n${connectorPrompt(connected.names)}` };
       }
@@ -153,7 +176,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         signal: controller.signal,
         memoryEnabled,
         knownUrls,
-        connected: connected.tools,
+        connected: [...connected.tools, ...skills.tools],
         addCredits: (n) => {
           credits += n;
         },

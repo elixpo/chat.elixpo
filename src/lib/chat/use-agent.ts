@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type AgentEvent, type AssetRef, applyEvent, type Part } from "@/lib/agent/events";
 import { api, failure, message } from "@/lib/client";
 import type { Effort, Focus, PackId } from "@/lib/models/packs";
+import type { SkillRef } from "@/lib/skills/types";
 import type { Conversation, MessageView } from "./db";
 
 export interface SendOptions {
@@ -13,6 +14,7 @@ export interface SendOptions {
   model?: string;
   effort?: Effort;
   focus?: Focus;
+  skill?: SkillRef;
   projectId?: string;
   editMessageId?: string;
   regenerate?: boolean;
@@ -81,6 +83,7 @@ export function useAgent(initialId?: string) {
         id: `asked-${now}`,
         role: "user",
         parts: [
+          ...(options.skill ? [{ type: "skill", skill: options.skill } as Part] : []),
           ...(options.attachments ?? []).map((asset): Part => ({ type: "asset", asset })),
           ...(options.text ? [{ type: "text", text: options.text } as Part] : []),
         ],
@@ -107,6 +110,7 @@ export function useAgent(initialId?: string) {
             model: options.model || undefined,
             effort: options.effort,
             focus: options.focus,
+            skill: options.skill?.id,
             attachments: options.attachments?.map((a) => a.id),
             conversation_id: chatId.current,
             project_id: chatId.current ? undefined : options.projectId,

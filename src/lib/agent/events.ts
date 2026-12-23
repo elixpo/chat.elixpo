@@ -69,7 +69,9 @@ export type Part =
       sources?: Source[];
     }
   | { type: "asset"; asset: AssetRef }
-  | { type: "artifact"; artifact: ArtifactRef };
+  | { type: "artifact"; artifact: ArtifactRef }
+  /** The skill a person chose for this message. */
+  | { type: "skill"; skill: { id: string; name: string } };
 
 /** Folds one event into the message being shown. Used live and when saving. */
 export function applyEvent(parts: Part[], event: AgentEvent): Part[] {

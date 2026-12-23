@@ -21,5 +21,6 @@ export const POST = withUser(async (request, user) => {
     projectId: text(body.project_id, "Project", 64, false) || undefined,
     editMessageId: text(body.edit_message_id, "Message id", 64, false) || undefined,
     regenerate,
+    skill: text(body.skill, "Skill", 80, false) || undefined,
   });
 });
