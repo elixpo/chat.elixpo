@@ -381,6 +381,28 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
       response.writeHead(200, { "Content-Type": "text/html" });
       return response.end(webPage(new URL(request.url, "http://mock").searchParams.get("url")));
     }
+    if (path === "/mcp") {
+      // Any remote MCP server. GitHub needs a token.
+      const server = new URL(new URL(request.url, "http://mock").searchParams.get("server"));
+      if (server.host === "api.githubcopilot.com" && !request.headers.authorization) return json({}, 401);
+      if (!body.id) {
+        response.writeHead(202);
+        return response.end();
+      }
+      const reads = { annotations: { readOnlyHint: true }, inputSchema: { type: "object" } };
+      const results = {
+        initialize: { protocolVersion: "2025-06-18", serverInfo: { name: server.host } },
+        "tools/list": {
+          tools: [
+            { name: "search_pages", ...reads },
+            { name: "read_page_content", ...reads },
+            { name: "update_page", inputSchema: { type: "object" } },
+          ],
+        },
+        "tools/call": { content: [{ type: "text", text: "Done" }] },
+      };
+      return json({ jsonrpc: "2.0", id: body.id, result: results[body.method] });
+    }
     if (path === "/v1/embeddings") {
       const made = embeddings(body);
       return made ? json(made) : json({ error: "too many inputs" }, 400);

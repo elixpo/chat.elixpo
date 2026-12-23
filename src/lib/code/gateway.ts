@@ -3,17 +3,19 @@ import { ProviderError, pollinations, withFallback } from "@/lib/agent/pollinati
 import { creditsFor, POLLEN_PER_CREDIT } from "@/lib/billing/plans";
 import { getBalance, getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import type { CatalogModel } from "@/lib/models/catalog";
-import type { PackId } from "@/lib/models/packs";
+import { CHAT_MODELS, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
 import { randomToken, sha256Hex } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/env";
-import { HttpError, rateLimit } from "@/lib/server/http";
+import { HttpError, rateLimit, retryHeader } from "@/lib/server/http";
+import { type Device, findDevice, holdCredits, releaseCredits } from "./devices";
+import { checkChoice } from "./sessions";
 
 /**
  * The model gateway: an OpenAI-style endpoint for Crumb. The caller holds a key
  * of its own, good for one model, until a time and up to a number of credits.
- * The Pollinations key stays here. A key belongs to a user and need not belong
- * to a session, so a signed-in Crumb elsewhere could be given one later.
+ * The Pollinations key stays here. A Crumb that a person signed in on their own
+ * computer (devices.ts) may use every model of their plan.
  */
 
 export const GATEWAY_PATH = "/api/crumb/v1";
@@ -77,18 +79,143 @@ export async function revokeTokens(runId: string): Promise<{ spent: boolean }> {
   return { spent: results.some((row) => row.used >= row.max_credits) };
 }
 
-export async function checkToken(request: Request): Promise<GatewayToken> {
+const refused = () => new HttpError(401, "This key is not valid any more.", "invalid_api_key");
+
+async function hashOf(request: Request): Promise<string> {
   const given = /^Bearer (crumb_[\w-]{20,100})$/.exec(request.headers.get("authorization") ?? "")?.[1];
-  const row = given
-    ? await (await getDb())
-        .prepare("SELECT * FROM gateway_tokens WHERE token_hash = ?")
-        .bind(await sha256Hex(given))
-        .first<GatewayToken>()
-    : null;
-  if (!row || row.revoked_at !== null || row.expires_at <= Date.now()) {
-    throw new HttpError(401, "This key is not valid any more.", "invalid_api_key");
-  }
+  if (!given) throw refused();
+  return sha256Hex(given);
+}
+
+async function findToken(hash: string): Promise<GatewayToken | null> {
+  const row = await (await getDb())
+    .prepare("SELECT * FROM gateway_tokens WHERE token_hash = ?")
+    .bind(hash)
+    .first<GatewayToken>();
+  if (row && (row.revoked_at !== null || row.expires_at <= Date.now())) throw refused();
   return row;
+}
+
+/** The terminal a request comes from. A key of a sandbox is refused: it is for its one model only. */
+export async function requireDevice(request: Request): Promise<Device> {
+  const device = await findDevice(await hashOf(request));
+  if (!device) throw refused();
+  return device;
+}
+
+/** The smallest known context of the models that may answer. */
+const contextOf = (models: CatalogModel[]) => {
+  const known = models.flatMap((model) => model.contextLength ?? []);
+  return known.length ? Math.min(...known) : null;
+};
+
+const modelView = (id: string, name: string, models: CatalogModel[]) => ({
+  id,
+  object: "model",
+  owned_by: "elixpo",
+  name,
+  context_window: contextOf(models),
+  capabilities: {
+    tools: models[0].tools,
+    vision: models[0].input.includes("image"),
+    reasoning: models[0].reasoning,
+  },
+});
+
+/** The models the holder of a key may ask for. */
+export async function listModels(request: Request) {
+  const hash = await hashOf(request);
+  const token = await findToken(hash);
+  if (token) {
+    const [model] = await modelsForPack(token.pack, token.model);
+    return [
+      model ? modelView(token.model, model.title, [model]) : { id: token.model, object: "model", owned_by: "elixpo" },
+    ];
+  }
+  const device = await findDevice(hash);
+  if (!device) throw refused();
+  const plan = await getPlan(device.user_id);
+  const packs = await Promise.all(
+    plan.packs.map(async (pack) => ({ id: pack as string, name: PACKS[pack].name, models: await toolModels(pack) })),
+  );
+  const named = await Promise.all(
+    CHAT_MODELS.filter((model) => plan.packs.includes(model.pack)).map(async ({ id, name, pack }) => {
+      const [first] = await modelsForPack(pack, id);
+      // Another one comes first when this one is not available now.
+      return { id, name, models: first?.id === id && first.tools ? [first] : [] };
+    }),
+  );
+  return [...packs, ...named]
+    .filter(({ models }) => models.length)
+    .map(({ id, name, models }) => modelView(id, name, models));
+}
+
+/** Crumb cannot work with a model that has no tools, so such a one never stands in either. */
+const toolModels = async (pack: PackId, preferred?: string) =>
+  (await modelsForPack(pack, preferred)).filter((model) => model.tools);
+
+/** Whoever is calling: what they may use, and where credits are held for them. */
+interface Caller {
+  userId: string;
+  runId?: string;
+  plan: Awaited<ReturnType<typeof getPlan>>;
+  models: CatalogModel[];
+  /** Credits this key may still use, besides what the person has. */
+  allowance: number;
+  hold(credits: number, left: number): Promise<void>;
+  settle(held: number, credits: number): Promise<void>;
+}
+
+async function tokenCaller(token: GatewayToken, model: string): Promise<Caller> {
+  if (model !== token.model) throw new HttpError(403, "This key is for another model.", "model_not_allowed");
+  const db = await getDb();
+  return {
+    userId: token.user_id,
+    runId: token.run_id ?? undefined,
+    plan: await getPlan(token.user_id),
+    models: await modelsForPack(token.pack, token.model),
+    allowance: token.max_credits - token.used,
+    async hold(credits) {
+      // Held before the call, so requests sent together cannot pass the limit together.
+      const hold = await db
+        .prepare("UPDATE gateway_tokens SET used = used + ?1 WHERE token_hash = ?2 AND used + ?1 <= max_credits")
+        .bind(credits, token.token_hash)
+        .run();
+      if (hold.meta.changes) return;
+      // Marks it as spent, so the reason for stopping can be told.
+      await db
+        .prepare("UPDATE gateway_tokens SET used = MAX(used, max_credits) WHERE token_hash = ?")
+        .bind(token.token_hash)
+        .run();
+      throw new HttpError(402, "This request has used all the credits it was given.", "credit_limit");
+    },
+    async settle(held, credits) {
+      await db
+        .prepare("UPDATE gateway_tokens SET used = MAX(0, used + ?) WHERE token_hash = ?")
+        .bind(credits - held, token.token_hash)
+        .run();
+    },
+  };
+}
+
+async function deviceCaller(device: Device, model: string): Promise<Caller> {
+  const plan = await getPlan(device.user_id);
+  const choice = checkChoice(plan, Object.hasOwn(PACKS, model) ? { pack: model } : { model: model || "none" });
+  return {
+    userId: device.user_id,
+    plan,
+    models: await toolModels(choice.pack, choice.model || undefined),
+    allowance: Number.POSITIVE_INFINITY,
+    async hold(credits, left) {
+      if (await holdCredits(device, credits, left)) return;
+      throw new HttpError(
+        402,
+        "The credits you have left are set aside for calls that are still running.",
+        "out_of_credits",
+      );
+    },
+    settle: (held) => releaseCredits(device, held),
+  };
 }
 
 const FIELDS = [
@@ -147,50 +274,34 @@ const countOf = (usage: any): Counted | null =>
 
 /** Answers POST /chat/completions for the holder of a key. */
 export async function completions(request: Request): Promise<Response> {
-  const token = await checkToken(request);
-  await rateLimit(`gateway:${token.token_hash.slice(0, 24)}`, 120, 60);
+  const hash = await hashOf(request);
+  const token = await findToken(hash);
+  const device = token ? null : await findDevice(hash);
+  if (!token && !device) throw refused();
+  await rateLimit(`gateway:${hash.slice(0, 24)}`, 120, 60);
   const { raw, size } = await readBody(request);
-  if (bare(raw.model) !== token.model) {
-    throw new HttpError(403, "This key is for another model.", "model_not_allowed");
-  }
-  const models = await modelsForPack(token.pack, token.model);
+  const caller = token
+    ? await tokenCaller(token, bare(raw.model))
+    : await deviceCaller(device as Device, bare(raw.model));
+  const { models, userId } = caller;
   if (!models.length) throw new HttpError(503, "No model is available right now.", "unavailable");
 
   const estimate = { inputTokens: Math.ceil(size / 4), outputTokens: EXPECTED_OUTPUT };
   const held = creditsFor(models[0], estimate);
-  const plan = await getPlan(token.user_id);
-  await requireCredits(token.user_id, plan, held);
-  const { daily, extra } = await getBalance(token.user_id, plan);
-  const db = await getDb();
-  // Held before the call, so requests sent together cannot pass the limit together.
-  const hold = await db
-    .prepare("UPDATE gateway_tokens SET used = used + ?1 WHERE token_hash = ?2 AND used + ?1 <= max_credits")
-    .bind(held, token.token_hash)
-    .run();
-  if (!hold.meta.changes) {
-    // Marks it as spent, so the reason for stopping can be told.
-    await db
-      .prepare("UPDATE gateway_tokens SET used = MAX(used, max_credits) WHERE token_hash = ?")
-      .bind(token.token_hash)
-      .run();
-    throw new HttpError(402, "This request has used all the credits it was given.", "credit_limit");
-  }
+  await requireCredits(userId, caller.plan, held);
+  const { daily, extra } = await getBalance(userId, caller.plan);
+  await caller.hold(held, daily + extra);
 
   let settled = false;
   const settle = async (model: CatalogModel | null, usage: Counted) => {
     if (settled) return;
     settled = true;
-    const credits = model
-      ? await recordUsage({ userId: token.user_id, kind: "text", model, usage, runId: token.run_id ?? undefined })
-      : 0;
-    await db
-      .prepare("UPDATE gateway_tokens SET used = MAX(0, used + ?) WHERE token_hash = ?")
-      .bind(credits - held, token.token_hash)
-      .run();
+    const credits = model ? await recordUsage({ userId, kind: "text", model, usage, runId: caller.runId }) : 0;
+    await caller.settle(held, credits);
   };
 
   // One long reply must not cost far more than what is left.
-  const left = Math.min(token.max_credits - token.used, daily + extra);
+  const left = Math.min(caller.allowance, daily + extra);
   const spare = left - creditsFor(models[0], { inputTokens: estimate.inputTokens });
   const price = models[0].pricing.completionTextTokens || Number.POSITIVE_INFINITY;
   const asked = Number(raw.max_completion_tokens ?? raw.max_tokens) || MAX_OUTPUT;
@@ -286,12 +397,21 @@ export async function completions(request: Request): Promise<Response> {
   );
 }
 
+/**
+ * The status for a failure of the model provider. A 401 or 402 from there is
+ * about our key, not the caller's, who would sign out or stop over it.
+ */
+const upstreamStatus = (status: number) => ([400, 413, 422].includes(status) ? status : status >= 500 ? status : 502);
+
 /** Errors in the shape OpenAI clients read. */
 export function gatewayError(error: unknown): Response {
   const known = error instanceof HttpError || error instanceof ProviderError;
   if (!known) console.error("Gateway failed", error);
-  const status = known ? error.status : 500;
+  const status = error instanceof HttpError ? error.status : known ? upstreamStatus(error.status) : 500;
   const code = error instanceof HttpError ? error.code : "upstream_error";
   const text = known ? error.message : "Something went wrong. Try again.";
-  return Response.json({ error: { message: text, type: "elixpo_error", code } }, { status });
+  return Response.json(
+    { error: { message: text, type: "elixpo_error", code } },
+    { status, headers: error instanceof HttpError ? retryHeader(error) : {} },
+  );
 }

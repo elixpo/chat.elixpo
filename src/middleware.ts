@@ -10,6 +10,7 @@ export const config = {
     "/code/:path*",
     "/skills/:path*",
     "/tasks/:path*",
+    "/device",
   ],
 };
 

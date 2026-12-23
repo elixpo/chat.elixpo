@@ -116,7 +116,12 @@ export function SettingsView({ section: asked }: { section?: string }) {
           {section === "connectors" && <ConnectorsPanel />}
           {section === "storage" && <StoragePanel />}
           {section === "archived" && <Archived />}
-          {section === "account" && <AccountSection />}
+          {section === "account" && (
+            <>
+              <AccountSection />
+              <Terminals />
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -543,6 +548,64 @@ function Archived() {
               }
             >
               Restore
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface Device {
+  id: string;
+  name: string;
+  createdAt: number;
+  usedAt: number;
+}
+
+/** Terminals where Crumb is signed in. Shown once there is one. */
+function Terminals() {
+  const [devices, setDevices] = useState<Device[]>([]);
+  useEffect(() => {
+    api<{ devices: Device[] }>("/api/devices")
+      .then((data) => setDevices(data.devices))
+      .catch(fail);
+  }, []);
+  if (!devices.length) return null;
+  const signOutOf = async ({ id, name }: Device) => {
+    const yes = await confirm({
+      title: `Sign out ${name}?`,
+      text: "Crumb stops there at its next request. You can sign it in again with a new code.",
+      action: "Sign out",
+      danger: true,
+    });
+    if (!yes) return;
+    api(`/api/devices/${id}`, { method: "DELETE" })
+      .then(() => setDevices((all) => all.filter((device) => device.id !== id)))
+      .catch(fail);
+  };
+  return (
+    <section className="panel">
+      <h2>Signed-in terminals</h2>
+      <p className="muted">Crumb uses your credits there and can read your code sessions.</p>
+      <ul className="rows">
+        {devices.map((device) => (
+          <li key={device.id}>
+            <span>
+              <strong>{device.name}</strong>
+              <br />
+              <small className="muted">
+                Signed in {new Date(device.createdAt).toLocaleDateString()}, last used{" "}
+                {new Date(device.usedAt).toLocaleDateString()}
+              </small>
+            </span>
+            <button
+              type="button"
+              className="btn btn-small btn-danger"
+              aria-label={`Sign out ${device.name}`}
+              onClick={() => signOutOf(device)}
+            >
+              Sign out
             </button>
           </li>
         ))}

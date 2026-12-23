@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { POST } from "@/app/api/crumb/v1/chat/completions/route";
 import { GET as models } from "@/app/api/crumb/v1/models/route";
-import { issueToken, revokeTokens } from "@/lib/code/gateway";
+import { ProviderError } from "@/lib/agent/pollinations";
+import { gatewayError, issueToken, revokeTokens } from "@/lib/code/gateway";
 import { startMock } from "./mock-pollinations.mjs";
 import { addUser, useMock, world } from "./setup";
 
@@ -109,7 +110,7 @@ test("a reply that is dropped half way is still paid for, once", async () => {
 test("a failed model gives the held credits back", async () => {
   world.env.POLLINATIONS_BASE_URL = `${mock.url}/nowhere`;
   const response = await ask(await issue());
-  expect(response.status).toBe(404);
+  expect(await code(response)).toEqual([502, "upstream_error"]);
   expect(row().used).toBe(0);
   expect(spent()).toEqual([]);
 });
@@ -119,4 +120,20 @@ test("a request that is not a chat completion or is too large is refused", async
   expect(await code(await ask(token, { messages: "x" }))).toEqual([400, "bad_request"]);
   const big = "x".repeat(4 * 1024 * 1024 + 1);
   expect(await code(await ask(token, { messages: [{ role: "user", content: big }] }))).toEqual([413, "too_large"]);
+});
+
+test("a problem with our own key is never passed on as one with the caller's", async () => {
+  for (const [theirs, ours] of [
+    [401, 502],
+    [402, 502],
+    [403, 502],
+    [429, 502],
+    [400, 400],
+    [503, 503],
+  ]) {
+    expect(await code(gatewayError(new ProviderError(theirs, "No."))), String(theirs)).toEqual([
+      ours,
+      "upstream_error",
+    ]);
+  }
 });

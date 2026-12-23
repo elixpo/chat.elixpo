@@ -2,7 +2,7 @@ import { nanoid } from "nanoid";
 import { decryptSecret, encryptSecret } from "@/lib/server/crypto";
 import { getDb, getEnv } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
-import { requestTokens } from "./oauth";
+import { requestTokens, TokenRefused } from "./oauth";
 
 export type ConnectorKind = "blogs" | "sketch" | "mcp";
 
@@ -29,6 +29,9 @@ export interface RemoteTool {
   annotations?: { readOnlyHint?: boolean };
 }
 
+/** What a person decided about one tool. Without a rule, a tool that reads runs and any other asks. */
+export type ToolRule = "ask" | "off";
+
 export interface ConnectorRow {
   id: string;
   user_id: string;
@@ -37,6 +40,10 @@ export interface ConnectorRow {
   address: string;
   secret: string;
   tools: string;
+  /** JSON of tool names and their ToolRule. */
+  rules: string;
+  /** 1 when the app no longer accepts the key. */
+  broken: number;
   enabled: number;
   refresh_lock_until: number;
 }
@@ -87,7 +94,7 @@ export async function saveConnector(input: {
       `INSERT INTO connectors (id, user_id, kind, name, address, secret, tools, enabled, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
        ON CONFLICT (user_id, kind, address) DO UPDATE SET name = excluded.name, secret = excluded.secret,
-         tools = excluded.tools, enabled = 1, refresh_lock_until = 0`,
+         tools = excluded.tools, enabled = 1, broken = 0, refresh_lock_until = 0`,
     )
     .bind(
       nanoid(),
@@ -102,6 +109,10 @@ export async function saveConnector(input: {
     .run();
 }
 
+export async function markBroken(id: string): Promise<void> {
+  await (await getDb()).prepare("UPDATE connectors SET broken = 1 WHERE id = ?").bind(id).run();
+}
+
 const open = async (row: ConnectorRow): Promise<Secret> =>
   JSON.parse(await decryptSecret(await connectorKey(), row.secret, row.user_id));
 
@@ -112,7 +123,10 @@ export async function readSecret(row: ConnectorRow): Promise<Secret> {
   const secret = await open(row);
   if (isFresh(secret) || secret.type !== "oauth") return secret;
   const again = new HttpError(401, `${row.name} needs to be connected again in Settings.`, "reconnect");
-  if (!secret.refresh) throw again;
+  if (!secret.refresh) {
+    await markBroken(row.id);
+    throw again;
+  }
 
   // A refresh token may work only once, so one request spends it and the others wait.
   const db = await getDb();
@@ -140,6 +154,7 @@ export async function readSecret(row: ConnectorRow): Promise<Secret> {
     return next;
   } catch (error) {
     console.error(`Connector ${row.kind} token refresh failed`, error);
+    if (error instanceof TokenRefused) await markBroken(row.id);
     throw again;
   } finally {
     await db.prepare("UPDATE connectors SET refresh_lock_until = 0 WHERE id = ?").bind(row.id).run();

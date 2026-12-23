@@ -2057,12 +2057,16 @@ button.card:hover {
 }
 .connector-foot {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
 }
-.connector-foot > .btn {
-  margin-left: auto;
+.connector-foot details {
+  margin-right: auto;
+}
+.connector-foot details[open] {
+  flex-basis: 100%;
 }
 .connector-foot summary {
   display: inline-flex;
@@ -2072,22 +2076,86 @@ button.card:hover {
   font-size: 0.88rem;
   cursor: pointer;
 }
-.connector-foot ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.connector-foot ul,
+.directory ul {
   margin: 0.7rem 0 0;
   padding: 0;
   list-style: none;
 }
 .connector-foot li {
-  padding: 0.3rem 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.connector-foot li > span,
+.directory li > span:not(.app-tile) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connector-foot small,
+.directory small {
+  display: block;
+  color: var(--muted);
+}
+.directory h3 {
+  margin: 1.4rem 0 0;
+  font-size: 0.88rem;
+}
+.directory ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.6rem;
+}
+.directory li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tag {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-size: 0.82rem;
-}
-.connector-foot small {
   color: var(--muted);
+  font-size: 0.75rem;
+  font-style: normal;
+  white-space: nowrap;
+}
+.connector-name .tag {
+  margin-left: 0.5rem;
+}
+.app-tile {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.directory-search {
+  position: relative;
+  display: block;
+  max-width: 22rem;
+}
+.directory-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.directory-search .input {
+  padding-left: 2.3rem;
 }
 .connector-card h2 {
   display: flex;
@@ -5466,4 +5534,24 @@ kbd {
   .code-actions .btn > span {
     display: none;
   }
+}
+
+/* Signing in a terminal */
+.device .panel {
+  max-width: 34rem;
+  margin: 6vh auto 0;
+}
+.device .lumi {
+  width: 7rem;
+}
+.device h1 {
+  font-size: 1.9rem;
+}
+.device p > svg {
+  vertical-align: -0.2em;
+}
+.device .device-code {
+  font-family: var(--mono);
+  font-size: 1.7rem;
+  letter-spacing: 0.12em;
 }

@@ -7,6 +7,8 @@ export class HttpError extends Error {
     readonly status: number,
     message: string,
     readonly code: string = "error",
+    /** Seconds after which trying again makes sense. */
+    readonly retryAfter?: number,
   ) {
     super(message);
   }
@@ -14,9 +16,15 @@ export class HttpError extends Error {
 
 export const json = (data: unknown, init?: ResponseInit) => Response.json(data, init);
 
+export const retryHeader = (error: HttpError): Record<string, string> =>
+  error.retryAfter ? { "Retry-After": String(error.retryAfter) } : {};
+
 export function errorResponse(error: unknown): Response {
   if (error instanceof HttpError) {
-    return json({ error: { code: error.code, message: error.message } }, { status: error.status });
+    return json(
+      { error: { code: error.code, message: error.message } },
+      { status: error.status, headers: retryHeader(error) },
+    );
   }
   console.error(error);
   return json({ error: { code: "internal", message: "Something went wrong. Try again." } }, { status: 500 });
@@ -80,6 +88,7 @@ export async function rateLimit(bucket: string, limit: number, windowSeconds: nu
     .bind(bucket, windowStart)
     .first<{ hits: number }>();
   if ((row?.hits ?? 0) > limit) {
-    throw new HttpError(429, "Too many requests. Wait a moment and try again.", "rate_limited");
+    const wait = Math.max(1, Math.ceil(windowStart + windowSeconds - Date.now() / 1000));
+    throw new HttpError(429, "Too many requests. Wait a moment and try again.", "rate_limited", wait);
   }
 }

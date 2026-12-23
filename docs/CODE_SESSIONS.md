@@ -26,7 +26,7 @@ If a sandbox is lost, the session ends. Its last saved changes can still be down
 
 `/api/crumb/v1` speaks the OpenAI chat format. Crumb gets a random token for one request instead of our key. The token is stored hashed, ends with the request, and fits one person, one session, the allowed models and a credit limit. Each call is charged to the person.
 
-`gateway_tokens` rows do not have to belong to a sandbox, so a Crumb on someone's own computer could use the same gateway later. That sign-in does not exist yet.
+A Crumb on someone's own computer uses the same gateway with a token of its own. See [CRUMB_API.md](CRUMB_API.md).
 
 ## GitHub
 

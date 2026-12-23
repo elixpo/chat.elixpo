@@ -1,8 +1,9 @@
 import type { Tool } from "@/lib/agent/tools";
 import { blogTools } from "./blogs";
+import { MAX_OFFERED } from "./directory";
 import { McpClient, NeedsSignIn } from "./mcp";
 import { sketchTools } from "./sketch";
-import { bearer, type ConnectorRow, listConnectors, type RemoteTool } from "./store";
+import { bearer, type ConnectorRow, listConnectors, markBroken, type RemoteTool, type ToolRule } from "./store";
 
 const MAX_TOOLS = 40;
 const slug = (name: string) =>
@@ -24,7 +25,10 @@ export async function connectorTools(userId: string): Promise<{ tools: Tool[]; n
     if (row.kind === "blogs") return blogTools(row);
     return row.kind === "sketch" ? sketchTools(row, prefix) : remoteTools(row, prefix);
   });
-  return { tools, names: rows.map((row) => (row.kind === "sketch" ? `LixSketch (${row.name})` : row.name)) };
+  return {
+    tools: tools.slice(0, MAX_OFFERED),
+    names: rows.map((row) => (row.kind === "sketch" ? `LixSketch (${row.name})` : row.name)),
+  };
 }
 
 /** Keeps what the model may be shown from a server's own description of its tools. */
@@ -42,8 +46,11 @@ export function cleanTools(tools: RemoteTool[]): RemoteTool[] {
 }
 
 function remoteTools(row: ConnectorRow, prefix: string): Tool[] {
-  return (JSON.parse(row.tools) as RemoteTool[]).map((tool) => {
-    const reads = tool.annotations?.readOnlyHint === true;
+  const rules = JSON.parse(row.rules) as Record<string, ToolRule>;
+  const offered = (JSON.parse(row.tools) as RemoteTool[]).filter((tool) => rules[tool.name] !== "off");
+  return offered.map((tool) => {
+    // Runs without asking only when the server says it reads and the person did not ask to be asked.
+    const reads = tool.annotations?.readOnlyHint === true && rules[tool.name] !== "ask";
     return {
       name: `${prefix}__${tool.name.replaceAll(".", "_")}`.slice(0, 64),
       description: tool.description ?? "",
@@ -65,8 +72,10 @@ function remoteTools(row: ConnectorRow, prefix: string): Tool[] {
           await client.connect();
           return { output: await client.call(tool.name, args) };
         } catch (error) {
-          if (error instanceof NeedsSignIn)
+          if (error instanceof NeedsSignIn) {
+            await markBroken(row.id);
             return { output: `Error: ${row.name} must be connected again in Settings.` };
+          }
           throw error;
         }
       },
