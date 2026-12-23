@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Question } from "@/lib/site";
 
 /** Structured data for search engines. */
@@ -25,5 +26,15 @@ export function Questions({ items }: { items: Question[] }) {
         </details>
       ))}
     </div>
+  );
+}
+
+/** A table that scrolls on its own. It takes focus so the arrow keys can scroll it. */
+export function TableWrap({ label, tall, children }: { label: string; tall?: boolean; children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard.
+    <section className={tall ? "table-wrap table-tall" : "table-wrap"} aria-label={label} tabIndex={0}>
+      {children}
+    </section>
   );
 }

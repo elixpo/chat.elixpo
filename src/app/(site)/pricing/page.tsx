@@ -1,5 +1,5 @@
 import { Check, Minus } from "lucide-react";
-import { JsonLd, Questions } from "@/components/site/parts";
+import { JsonLd, Questions, TableWrap } from "@/components/site/parts";
 import { CreditPacks, Plans } from "@/components/site/plans";
 import { creditsFor, PLANS, type Plan, type Usage } from "@/lib/billing/plans";
 import { findModel } from "@/lib/models/catalog";
@@ -89,7 +89,7 @@ export default async function Page() {
             <h2>What a credit buys</h2>
             <p className="muted">Typical costs at today's model prices. Longer messages and files cost more.</p>
           </div>
-          <div className="table-wrap">
+          <TableWrap label="Typical costs">
             <table>
               <tbody>
                 {costs.map(({ label, credits }) => (
@@ -102,11 +102,11 @@ export default async function Page() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </div>
         <section className="page-block">
           <h2>Compare the plans</h2>
-          <div className="table-wrap">
+          <TableWrap label="Plan comparison">
             <table className="compare">
               <thead>
                 <tr>
@@ -136,7 +136,7 @@ export default async function Page() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </section>
         <div className="with-aside page-block">
           <h2>Questions about plans</h2>

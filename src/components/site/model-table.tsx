@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { CatalogModel } from "@/lib/models/catalog";
 import { MEDIA_ROUTES, PACKS } from "@/lib/models/packs";
+import { TableWrap } from "./parts";
 
 type Row = Pick<
   CatalogModel,
@@ -45,7 +46,7 @@ export function ModelTable({ models }: { models: Row[] }) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="table-wrap" style={{ maxHeight: 720, overflowY: "auto" }}>
+      <TableWrap label="All models" tall>
         <table>
           <thead>
             <tr>
@@ -77,7 +78,7 @@ export function ModelTable({ models }: { models: Row[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {!shown.length && <p className="empty">No model matches “{query}”.</p>}
     </>
   );

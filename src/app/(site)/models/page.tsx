@@ -1,4 +1,5 @@
 import { ModelTable } from "@/components/site/model-table";
+import { TableWrap } from "@/components/site/parts";
 import { findModel } from "@/lib/models/catalog";
 import { CHAT_MODELS, MEDIA_ROUTES, PACKS, PAID_MEDIA_ROUTES, VOICE_MODEL } from "@/lib/models/packs";
 import { getModels, recentChanges } from "@/lib/models/registry";
@@ -52,7 +53,7 @@ export default async function Page() {
         <div className="grid-2 page-block">
           <section>
             <h2 className="block-title">By name</h2>
-            <div className="table-wrap">
+            <TableWrap label="Models you can pick by name">
               <table>
                 <tbody>
                   {CHAT_MODELS.map((model) => (
@@ -66,11 +67,11 @@ export default async function Page() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           </section>
           <section>
             <h2 className="block-title">For each task</h2>
-            <div className="table-wrap">
+            <TableWrap label="Models for each task">
               <table>
                 <tbody>
                   {tasks.map(([label, ids]) => (
@@ -83,7 +84,7 @@ export default async function Page() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           </section>
         </div>
         <h2 className="block-title">Every model</h2>
@@ -101,7 +102,7 @@ export default async function Page() {
         />
         <h2 className="block-title">Recent changes</h2>
         {changes.length ? (
-          <div className="table-wrap">
+          <TableWrap label="Recent model changes">
             <table>
               <thead>
                 <tr>
@@ -125,7 +126,7 @@ export default async function Page() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         ) : (
           <p className="empty">No changes recorded yet.</p>
         )}

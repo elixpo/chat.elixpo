@@ -280,7 +280,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {account ? (
               <Menu
                 className="side-account"
-                label={`Account: ${account.displayName}`}
+                label={`${account.displayName} ${account.username ? `@${account.username}` : account.email} ${PLANS[account.plan].name}, account menu`}
                 wide
                 trigger={
                   <>

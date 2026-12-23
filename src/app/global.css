@@ -758,6 +758,11 @@ textarea.input {
     font-size: 1.2rem;
   }
 }
+.table-tall {
+  max-height: 720px;
+  overflow-y: auto;
+}
+
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);

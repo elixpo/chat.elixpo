@@ -109,6 +109,7 @@ copy `.env.example` to `.env.local` and fill it in.
 | --- | --- |
 | `npm run dev:voice` | Adds voice calls to `npm run dev`, on port 8787. Needs real keys and `CRON_SECRET` in `.env.local` |
 | `npm test` | Tests, with no network |
+| `npm run test:browser` | Browser tests against the mock. Set `CHROMIUM_PATH` to use a browser you already have |
 | `npm run typecheck` | TypeScript |
 | `./biome.sh` | Formats and fixes. `./biome.sh ci` only checks |
 | `npm run models:check` | Says whether the committed model list is out of date |
