@@ -109,7 +109,7 @@ copy `.env.example` to `.env.local` and fill it in.
 | `npm run models:check` | Says whether the committed model list is out of date |
 | `npm run preview` | Cloudflare build and local Worker |
 | `npm run deploy` | Cloudflare build and deploy |
-| `npm run generate` | News and podcast pipeline |
+| `npm run shows` | Make the day's podcast and news ([docs](docs/SHOWS.md)) |
 
 ## The ecosystem
 
@@ -172,7 +172,7 @@ flowchart LR
 | Studio, library and projects | `src/components/app`, `src/lib/studio` |
 | Model catalogue and packs | `src/lib/models` |
 | Plans and credits | `src/lib/billing` |
-| News, podcast and weather | `src/lib/pipeline`, `src/lib/weather.ts` |
+| News, podcast and weather | `scripts/daily-shows.mjs`, `src/lib/shows.ts`, `src/lib/weather.ts` |
 
 - **In depth:** [architecture](docs/ARCHITECTURE.md), [file storage](docs/STORAGE.md) and
   [database migrations](migrations/README.md).

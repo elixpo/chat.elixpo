@@ -11,9 +11,7 @@
     "deploy": "npx @opennextjs/cloudflare build && npx wrangler deploy",
     "db:migrate": "wrangler d1 migrations apply elixpochat --local",
     "db:migrate:prod": "wrangler d1 migrations apply elixpochat --remote",
-    "generate": "node src/lib/pipeline/run.js",
-    "generate:news": "node src/lib/pipeline/run.js --news",
-    "generate:podcast": "node src/lib/pipeline/run.js --podcast",
+    "shows": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/daily-shows.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome ci .",
     "test": "vitest run",
@@ -22,8 +20,6 @@
     "mock": "node tests/mock-pollinations.mjs"
   },
   "dependencies": {
-    "cloudinary": "^2.6.0",
-    "dotenv": "^16.4.0",
     "lucide-react": "^1.8.0",
     "nanoid": "^5.1.11",
     "next": "^16.5.3",
