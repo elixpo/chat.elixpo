@@ -56,6 +56,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "30 credits a day",
       "Quick and Balanced packs",
       "Web search, images and voice",
+      "Code sessions and one scheduled task",
       "Projects, memory and artifacts",
     ],
   },
@@ -70,7 +71,12 @@ export const PLANS: Record<PlanId, Plan> = {
     research: { perDay: 3, questions: 5, pages: 10, rounds: 1 },
     tasks: 5,
     price: { usd: { month: 8, year: 80 }, inr: { month: 399, year: 3990 } },
-    features: ["90 credits a day", "Deep pack for harder questions", "Everything in Free"],
+    features: [
+      "90 credits a day",
+      "Deep pack for harder questions",
+      "3 research reports a day, 5 scheduled tasks",
+      "Everything in Free",
+    ],
   },
   pro: {
     id: "pro",
@@ -83,7 +89,13 @@ export const PLANS: Record<PlanId, Plan> = {
     research: { perDay: 10, questions: 8, pages: 20, rounds: 2 },
     tasks: 20,
     price: { usd: { month: 20, year: 200 }, inr: { month: 1999, year: 19990 } },
-    features: ["450 credits a day", "Code pack", "Video generation", "Everything in Plus"],
+    features: [
+      "450 credits a day",
+      "Code pack and longer code sessions",
+      "Video generation",
+      "10 research reports a day, 20 scheduled tasks",
+      "Everything in Plus",
+    ],
   },
   max: {
     id: "max",
@@ -96,7 +108,12 @@ export const PLANS: Record<PlanId, Plan> = {
     research: { perDay: 20, questions: 10, pages: 30, rounds: 2 },
     tasks: 50,
     price: { usd: { month: 50, year: 500 }, inr: { month: 4999, year: 49990 } },
-    features: ["1,100 credits a day", "Everything in Pro"],
+    features: [
+      "1,100 credits a day",
+      "20 research reports a day, 50 scheduled tasks",
+      "Three code sessions at once",
+      "Everything in Pro",
+    ],
   },
 };
 
