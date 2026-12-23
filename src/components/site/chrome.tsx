@@ -55,6 +55,7 @@ export function SiteFooter() {
       <div className="footer-end">
         <span>© {new Date().getFullYear()} Elixpo. The code is open source.</span>
         <nav aria-label="Legal">
+          <Link href="/changelog">What is new</Link>
           <Link href="/privacy">Privacy</Link>
           <a href={TERMS_URL}>Terms</a>
           <a href="https://status.elixpo.com">Status</a>
