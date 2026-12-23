@@ -72,6 +72,13 @@ const PLANS = {
   draw: [{ name: "generate_image", args: { prompt: "A yellow sun over a blue sea", aspect: "square" } }],
   app: [{ name: "create_artifact", args: { title: "Click counter", kind: "html", content: PAGE } }],
   speak: [{ name: "generate_speech", args: { text: "Once upon a time." } }],
+  blogpost: [
+    {
+      name: "blogs__create_draft",
+      args: { title: "Why reefs matter", content: "# Reefs\n\nA reef is a **city**.\n\n- fish\n- coral" },
+    },
+  ],
+  publish: [{ name: "blogs__publish_post", args: { blog_id: "b1" } }],
   remember: [{ name: "remember", args: { fact: "Prefers metric units" } }],
 };
 const ANSWERS = {
@@ -80,6 +87,8 @@ const ANSWERS = {
   draw: "Here is the picture, with a warm sun over calm water.",
   app: "The counter is ready. Press the button to try it.",
   speak: "Here is the recording.",
+  blogpost: "The draft is on LixBlogs. Only you can see it.",
+  publish: "The post step is finished.",
   remember: "I will use metric units from now on.",
 };
 const PLAIN =
@@ -187,9 +196,38 @@ function mockCloudinary() {
   return { state, handle };
 }
 
+/** The parts of the LixBlogs API that the connector uses. */
+function mockBlogs() {
+  const posts = new Map();
+  const handle = (request, body) => {
+    const url = new URL(request.url, "http://mock");
+    if (!url.pathname.startsWith("/api/v1/blogs")) return null;
+    const answer = (data, status = 200) =>
+      Response.json(status < 400 ? { data } : { error: { message: data } }, { status });
+    if (request.headers.authorization !== "Bearer lix_pat_good") return answer("The token is not valid.", 401);
+    const [, , , , id, action] = url.pathname.split("/");
+    if (!id && request.method === "GET") return answer([...posts.values()]);
+    if (!id) {
+      const post = { ...body, id: `b${posts.size + 1}`, status: "draft", version: 1 };
+      posts.set(post.id, post);
+      return answer({ id: post.id }, 201);
+    }
+    const post = posts.get(id);
+    if (!post) return answer("The blog was not found.", 404);
+    const etag = () => `"v${post.version}"`;
+    if (request.method !== "GET") {
+      if (request.headers["if-match"] !== etag()) return answer("The blog changed after it was loaded.", 412);
+      Object.assign(post, body, { version: post.version + 1 });
+    }
+    return answer({ ...post, etag: etag(), url: `https://blogs.elixpo.com/@dev/${id}${action ? "?live" : ""}` });
+  };
+  return { posts, handle };
+}
+
 export function startMock(port = 4010, { delay = 12 } = {}) {
   const requests = [];
   const cloudinary = mockCloudinary();
+  const blogs = mockBlogs();
   const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const part of request) chunks.push(part);
@@ -206,6 +244,8 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
     }
     const isJson = request.headers["content-type"]?.includes("json");
     const body = isJson && raw.length ? JSON.parse(raw) : {};
+    const blog = blogs.handle(request, body);
+    if (blog) return json(await blog.json(), blog.status);
     requests.push({ method: request.method, url: request.url, body });
 
     if (path === "/v1/images/generations" || path === "/v1/images/edits") {
@@ -272,6 +312,7 @@ export function startMock(port = 4010, { delay = 12 } = {}) {
         url: `http://127.0.0.1:${server.address().port}`,
         requests,
         cloudinary: cloudinary.state,
+        posts: blogs.posts,
         close: () => new Promise((r) => server.close(r)),
       }),
     );
