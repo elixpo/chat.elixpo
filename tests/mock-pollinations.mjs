@@ -4,7 +4,7 @@
  * POLLINATIONS_BASE_URL=http://127.0.0.1:4010
  *
  * The last user message picks the behaviour: "search", "draw", "app", "speak",
- * "remember", "slow", "down" (first model fails), anything else is plain text.
+ * "remember", "minutes" (loads a skill), "newskill", "slow", "down" (first model fails), anything else is plain text.
  *
  * It also answers for Cloudinary: set CLOUDINARY_BASE_URL to the same address.
  */
@@ -80,6 +80,17 @@ const PLANS = {
   ],
   publish: [{ name: "blogs__publish_post", args: { blog_id: "b1" } }],
   remember: [{ name: "remember", args: { fact: "Prefers metric units" } }],
+  minutes: [{ name: "load_skill", args: { name: "meeting-notes" } }],
+  newskill: [
+    {
+      name: "create_skill",
+      args: {
+        name: "friday-update",
+        description: "Writes my Friday update. Use when I ask for the weekly update.",
+        instructions: "1. Start with what changed.\n2. List what is blocked.\n3. Stay under 150 words.",
+      },
+    },
+  ],
 };
 const ANSWERS = {
   search:
@@ -90,6 +101,8 @@ const ANSWERS = {
   blogpost: "The draft is on LixBlogs. Only you can see it.",
   publish: "The post step is finished.",
   remember: "I will use metric units from now on.",
+  minutes: "Here are the minutes, with two actions that still need an owner.",
+  newskill: "The skill step is finished.",
 };
 const PLAIN =
   "Here is a short answer.\n\n## Example\n\n1. Read the file\n2. Count the words\n\n```python\nfrom pathlib import Path\n\nprint(len(Path('notes.txt').read_text().split()))\n```\n\nThis prints **one number**.";
