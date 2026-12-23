@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { confirm } from "@/components/ui/confirm";
 import { api, message } from "@/lib/client";
 
 interface Status {
@@ -28,7 +29,7 @@ export function StoragePanel() {
       .catch((error) => toast.error(message(error)));
     const result = new URLSearchParams(window.location.search).get("cloudinary");
     if (!result) return;
-    window.history.replaceState(null, "", "/settings");
+    window.history.replaceState(null, "", "/settings?section=storage");
     if (result === "connected") toast.success("Cloudinary connected. New files are saved there.");
     else {
       toast.error(RESULTS[result] ?? RESULTS.failed);
@@ -41,7 +42,15 @@ export function StoragePanel() {
       .then(setStatus)
       .catch((error) => toast.error(message(error)));
 
-  if (!status || (!status.available && !status.connected)) return null;
+  if (!status) return null;
+  if (!status.available && !status.connected) {
+    return (
+      <section className="panel">
+        <h2>File storage</h2>
+        <p className="muted">Images, video and audio are saved in Elixpo&apos;s private storage.</p>
+      </section>
+    );
+  }
   return (
     <section className="panel">
       <h2>File storage</h2>
@@ -65,11 +74,15 @@ export function StoragePanel() {
             <button
               type="button"
               className="btn btn-danger"
-              onClick={() =>
-                window.confirm(
-                  "Disconnect your Cloudinary? Files already there stay there and still open in your chats. To remove them, delete them in Cloudinary.",
-                ) && change("DELETE")
-              }
+              onClick={async () => {
+                const yes = await confirm({
+                  title: "Disconnect your Cloudinary?",
+                  text: "Files already there stay there and still open in your chats. To remove them, delete them in Cloudinary.",
+                  action: "Disconnect",
+                  danger: true,
+                });
+                if (yes) change("DELETE");
+              }}
             >
               Disconnect
             </button>
