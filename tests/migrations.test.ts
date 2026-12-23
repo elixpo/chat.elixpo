@@ -40,3 +40,39 @@ test("messages stay searchable through edits and deletes", () => {
   db.exec("DELETE FROM messages WHERE id = 'm'");
   expect(hits("tide")).toBe(0);
 });
+
+test("artifacts and their versions survive the new kinds, forwards and back", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const at = files("migrations").findIndex((f) => f.name === "0021_published.sql");
+  for (const { sql } of files("migrations").slice(0, at)) db.exec(sql);
+  db.exec("INSERT INTO users (id, email, created_at, last_seen_at) VALUES ('u', 'u@example.com', 0, 0)");
+  db.exec(
+    "INSERT INTO conversations (id, user_id, title, model, created_at, updated_at) VALUES ('c','u','t','quick',0,0)",
+  );
+  db.exec(
+    "INSERT INTO artifacts VALUES ('a','u','c','Doc','markdown',NULL,2,5,6), ('b','u','c','X','code','py',1,7,8)",
+  );
+  db.exec("INSERT INTO artifact_versions VALUES ('a',1,'one',5), ('a',2,'two',6), ('b',1,'x',7)");
+  const rows = () => [
+    db.prepare("SELECT * FROM artifacts ORDER BY id").all(),
+    db.prepare("SELECT * FROM artifact_versions ORDER BY artifact_id, version").all(),
+  ];
+  const before = rows();
+  db.exec(files("migrations")[at].sql);
+  expect(rows()).toEqual(before);
+  expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  expect(() => db.exec("INSERT INTO artifacts VALUES ('z','u','c','X','exe',NULL,1,0,0)")).toThrow();
+  db.exec("INSERT INTO artifacts VALUES ('m','u','c','M','mermaid',NULL,1,0,0)");
+  db.exec("INSERT INTO artifact_versions VALUES ('m',1,'graph LR',0)");
+
+  db.exec(files("migrations/rollback")[at].sql);
+  expect(db.prepare("SELECT kind, language FROM artifacts WHERE id = 'm'").get()).toEqual({
+    kind: "code",
+    language: "mermaid",
+  });
+  db.exec("DELETE FROM artifacts WHERE id = 'm'");
+  expect(rows()).toEqual(before);
+  db.exec("DELETE FROM conversations");
+  expect(rows()).toEqual([[], []]);
+});

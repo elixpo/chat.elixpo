@@ -4,6 +4,7 @@ import {
   AppWindow,
   ArrowUp,
   AudioLines,
+  BookMarked,
   FileText,
   Globe,
   ImageIcon,
@@ -26,9 +27,11 @@ import { Menu, MenuItem, MenuLabel, MenuLine } from "@/components/ui/menu";
 import type { AssetRef } from "@/lib/agent/events";
 import { api, message } from "@/lib/client";
 import { FOCUSES, type Focus } from "@/lib/models/packs";
+import type { SkillRef } from "@/lib/skills/types";
 import { assetUrl } from "./asset";
 import { LibraryPicker } from "./library-picker";
 import { type ModelChoice, ModelPicker } from "./model-picker";
+import { useSkillMenu } from "./skill-menu";
 import { uploadFile } from "./upload";
 
 export { uploadFile };
@@ -52,6 +55,7 @@ export const carryToChat = (asset: AssetRef) => sessionStorage.setItem("attach",
 export function Composer({
   running,
   initialText = "",
+  projectId,
   choice,
   onChoice,
   onSend,
@@ -60,9 +64,10 @@ export function Composer({
 }: {
   running: boolean;
   initialText?: string;
+  projectId?: string;
   choice: ModelChoice;
   onChoice: (change: Partial<ModelChoice>) => void;
-  onSend: (text: string, attachments: AssetRef[], focus?: Focus, uploads?: string[]) => void;
+  onSend: (text: string, attachments: AssetRef[], focus?: Focus, uploads?: string[], skill?: SkillRef) => void;
   onStop: () => void;
   /** Left out where a call cannot be started. */
   onCall?: () => void;
@@ -82,6 +87,7 @@ export function Composer({
   const [steps, setSteps] = useState<Record<string, string>>({});
   const [drag, setDrag] = useState(false);
   const [recording, setRecording] = useState<"off" | "on" | "busy">("off");
+  const skills = useSkillMenu(text, setText, projectId);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -193,7 +199,9 @@ export function Composer({
       files,
       focus ?? undefined,
       files.flatMap((file) => (uploaded.current.has(file.id) ? [file.id] : [])),
+      skills.skill ?? undefined,
     );
+    skills.clear();
     setFocus(null);
     setText("");
     setFiles([]);
@@ -202,6 +210,7 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
+      {skills.menu}
       <form
         className="composer"
         data-drag={drag}
@@ -281,7 +290,9 @@ export function Composer({
               attachPaste(body);
             }
           }}
+          {...skills.aria}
           onKeyDown={(event) => {
+            if (skills.onKeyDown(event)) return;
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               submit();
@@ -304,6 +315,13 @@ export function Composer({
                 onSelect={() => setLibrary(true)}
               >
                 From your library
+              </MenuItem>
+              <MenuItem
+                icon={<BookMarked size={17} />}
+                note="Type / to use one"
+                onSelect={() => router.push("/skills")}
+              >
+                Skills
               </MenuItem>
               <MenuItem
                 icon={<Plug size={17} />}
@@ -343,6 +361,7 @@ export function Composer({
                 event.target.value = "";
               }}
             />
+            {skills.chip}
             {FocusIcon && focus && (
               <button type="button" className="focus-chip" title="Remove" onClick={() => setFocus(null)}>
                 <FocusIcon size={15} /> {FOCUSES[focus].name} <X size={13} />

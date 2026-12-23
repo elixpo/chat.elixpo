@@ -15,7 +15,7 @@ export interface ArtifactRow {
   updated_at: number;
 }
 
-export const ARTIFACT_KINDS: ArtifactRef["kind"][] = ["html", "markdown", "code", "svg"];
+export const ARTIFACT_KINDS: ArtifactRef["kind"][] = ["html", "markdown", "code", "svg", "mermaid", "react"];
 
 export async function createArtifact(input: {
   userId: string;
@@ -90,6 +90,23 @@ export async function updateArtifact(
       .bind(version, title, now, id),
   ]);
   return { id, title, kind: current.kind, language: current.language, version };
+}
+
+export async function listVersions(userId: string, id: string) {
+  await getArtifact(userId, id);
+  const { results } = await (await getDb())
+    .prepare(
+      `SELECT version, created_at AS createdAt, LENGTH(content) AS size FROM artifact_versions
+        WHERE artifact_id = ? ORDER BY version DESC`,
+    )
+    .bind(id)
+    .all<{ version: number; createdAt: number; size: number }>();
+  return results;
+}
+
+export async function restoreVersion(userId: string, id: string, version: number): Promise<ArtifactRef> {
+  const { content } = await getArtifact(userId, id, version);
+  return updateArtifact(userId, id, { content });
 }
 
 /** Every artifact of a shared chat at its latest version. Call only after checking the share. */

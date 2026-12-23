@@ -18,6 +18,9 @@ import { researchTurn } from "@/lib/research/turn";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
+import { activeSkills } from "@/lib/skills/store";
+import { skillsForTurn } from "@/lib/skills/tools";
+import type { SkillRef } from "@/lib/skills/types";
 import { settleRun } from "@/lib/tasks/settle";
 import { createTaskTool } from "@/lib/tasks/tool";
 import {
@@ -45,6 +48,8 @@ export interface TurnRequest {
   focus?: Focus;
   text: string;
   attachments: string[];
+  /** The id of a skill to follow for this message. It must be switched on. */
+  skill?: string;
   /** Write a new version of this user message. The old one and its answers are kept. */
   editMessageId?: string;
   /** Answer the last user message again. The old answer is kept. */
@@ -123,6 +128,18 @@ export async function prepareTurn(
   if (request.research && !request.conversationId) {
     throw new HttpError(404, "That plan does not exist.", "not_found");
   }
+  let skill: SkillRef | undefined;
+  if (request.skill) {
+    const projectId = request.conversationId
+      ? (await requireConversation(user.id, request.conversationId)).project_id
+      : (request.projectId ?? null);
+    const found = (await activeSkills(user.id, projectId)).find((s) => s.id === request.skill);
+    // An edited message may name a skill that has been switched off since. It is then sent without it.
+    if (!found && !request.editMessageId) {
+      throw new HttpError(400, "That skill is not switched on here.", "skill_off");
+    }
+    if (found) skill = { id: found.id, name: found.name };
+  }
   const isNew = !request.conversationId;
   const conversation: Conversation = request.conversationId
     ? await requireConversation(user.id, request.conversationId)
@@ -179,6 +196,7 @@ export async function prepareTurn(
     } else {
       const parentId = request.editMessageId ? await setAside(conversation.id, request.editMessageId) : undefined;
       const parts: Part[] = [
+        ...(skill ? [{ type: "skill" as const, skill }] : []),
         ...attachments.map((row) => ({ type: "asset" as const, asset: assetRef(row) })),
         ...(request.text ? [{ type: "text" as const, text: request.text }] : []),
       ];
@@ -237,7 +255,7 @@ export async function runPrepared(runId: string): Promise<Response> {
   if (!meta.changes) throw new HttpError(404, "That turn does not exist.", "not_found");
   const run = (await db
     .prepare(
-      `SELECT r.conversation_id, r.pack, r.request, m.content AS question,
+      `SELECT r.conversation_id, r.pack, r.request, m.content AS question, m.parts AS question_parts,
               u.id, u.email, u.username, u.display_name, u.avatar_url
          FROM runs r JOIN users u ON u.id = r.user_id
          LEFT JOIN messages m ON m.id = json_extract(r.request, '$.questionId') WHERE r.id = ?`,
@@ -248,6 +266,7 @@ export async function runPrepared(runId: string): Promise<Response> {
       pack: PackId;
       request: string;
       question: string | null;
+      question_parts: string | null;
       id: string;
       email: string;
       username: string | null;
@@ -262,6 +281,8 @@ export async function runPrepared(runId: string): Promise<Response> {
     avatarUrl: run.avatar_url,
   };
   const request = JSON.parse(run.request) as RunRequest;
+  // Kept with the message, so a second answer follows the same skill.
+  const asked = (JSON.parse(run.question_parts ?? "[]") as Part[]).find((part) => part.type === "skill");
   const pack = PACKS[run.pack];
   const plan = await getPlan(user.id);
   const models = await modelsForPack(pack.id, request.model);
@@ -291,10 +312,17 @@ export async function runPrepared(runId: string): Promise<Response> {
     let failure: { reason: string; code: string } | null = null;
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
-      const [{ messages, knownUrls, memoryEnabled, files }, connected] = await Promise.all([
+      const [{ messages, knownUrls, memoryEnabled, files }, connected, skills] = await Promise.all([
         gather(user, conversation, request.focus as Focus),
         connectorTools(user.id),
+        skillsForTurn(
+          user.id,
+          conversation.project_id,
+          asked?.type === "skill" ? asked.skill : undefined,
+          !request.unattended && !conversation.temporary,
+        ),
       ]);
+      if (skills.prompt) messages[0] = { role: "system", content: `${messages[0].content}\n\n${skills.prompt}` };
       if (connected.names.length) {
         messages[0] = { role: "system", content: `${messages[0].content}\n\n${connectorPrompt(connected.names)}` };
       }
@@ -315,6 +343,7 @@ export async function runPrepared(runId: string): Promise<Response> {
         connected: [
           ...connected.tools,
           ...documentTools(files),
+          ...skills.tools,
           ...(request.unattended || conversation.temporary ? [] : [createTaskTool]),
         ],
         timeZone: request.timeZone,

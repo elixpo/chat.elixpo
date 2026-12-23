@@ -27,6 +27,7 @@ import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
 import { isResearch, PlanCard, type ResearchStart, ResearchSteps } from "./research";
+import { SkillsUsed } from "./skill-menu";
 
 const TOOL_LABELS: Record<string, string> = {
   web_search: "Searched the web",
@@ -42,6 +43,9 @@ const TOOL_LABELS: Record<string, string> = {
   update_artifact: "Updated the artifact",
   read_artifact: "Opened the artifact",
   remember: "Saved a memory",
+  load_skill: "Used a skill",
+  read_skill_file: "Read a skill file",
+  create_skill: "Saved a skill",
   create_task: "Scheduled a task",
 };
 
@@ -188,6 +192,8 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
   );
 }
 
+const KIND_LABELS: Partial<Record<ArtifactRef["kind"], string>> = { mermaid: "diagram", react: "app" };
+
 export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOpen: (artifact: ArtifactRef) => void }) {
   return (
     <button type="button" className="artifact-card" onClick={() => onOpen(artifact)}>
@@ -195,7 +201,8 @@ export function ArtifactCard({ artifact, onOpen }: { artifact: ArtifactRef; onOp
       <span>
         <strong>{artifact.title}</strong>
         <small className="meta">
-          {artifact.kind === "code" ? (artifact.language ?? "code") : artifact.kind} · version {artifact.version}
+          {artifact.kind === "code" ? (artifact.language ?? "code") : (KIND_LABELS[artifact.kind] ?? artifact.kind)} ·
+          version {artifact.version}
         </small>
       </span>
     </button>
@@ -302,6 +309,7 @@ export function Message({
             )
           ) : null,
         )}
+        <SkillsUsed parts={message.parts} />
         {draft === null ? (
           text && <div className="bubble">{text}</div>
         ) : (
@@ -386,8 +394,10 @@ export function Message({
         if (part.type === "steps") return <Steps key={`steps-${index}`} steps={part.steps} live={live} />;
         if (part.type === "text") return <Markdown key={`text-${index}`} text={part.text} />;
         if (part.type === "asset") return <AssetFigure key={part.asset.id} asset={part.asset} />;
+        if (part.type === "skill") return null;
         return <ArtifactCard key={part.artifact.id} artifact={part.artifact} onOpen={onOpenArtifact} />;
       })}
+      <SkillsUsed parts={message.parts} />
       {live &&
         (progress || last?.type !== "text") &&
         !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) &&

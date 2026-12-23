@@ -28,6 +28,7 @@ export const POST = withUser(async (request, user) => {
       questions: research.questions,
       answer: text(research.answer, "Answer", 1000, false),
     },
+    skill: text(body.skill, "Skill", 80, false) || undefined,
     temporary: body.temporary === true,
     uploads: ids(body.uploads),
     timeZone: isTimeZone(body.time_zone) ? body.time_zone : undefined,

@@ -26,6 +26,9 @@ interface CloudflareEnv {
   LIXBLOGS_BASE_URL?: string;
   LIXBLOGS_OAUTH_CLIENT_ID?: string;
   CRON_SECRET?: string;
+  /** Another host for published pages that run code (docs/PUBLISHING.md). */
+  PUBLISHED_ORIGIN?: string;
+  MODERATION_SECRET?: string;
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
   CLOUDINARY_API_SECRET?: string;

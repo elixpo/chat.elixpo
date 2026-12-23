@@ -24,6 +24,8 @@ Local values go in `.env.local`. Production values are Worker secrets. Never com
 | `CLOUDINARY_CONNECTION_ENCRYPTION_KEY` | `openssl rand -base64 32`. Do not reuse the one from blogs.elixpo | Personal Cloudinary |
 | `CONNECTOR_ENCRYPTION_KEY` | `openssl rand -base64 32`. Without it, the Cloudinary connection key above is used | Connected apps |
 | `LIXBLOGS_OAUTH_CLIENT_ID` | Optional, see [CONNECTORS.md](CONNECTORS.md) | LixBlogs sign-in instead of a pasted token |
+| `MODERATION_SECRET` | `openssl rand -hex 32`, see [PUBLISHING.md](PUBLISHING.md) | Reading reports and taking published pages down |
+| `PUBLISHED_ORIGIN` | Optional, not a secret. A domain outside `elixpo.com`, see [PUBLISHING.md](PUBLISHING.md) | Running published apps on another site |
 | `CRON_SECRET` | `openssl rand -hex 32` | Refreshing the model list, scheduled tasks, cleaning up temporary chats, voice calls, daily shows |
 
 ## Addresses to register

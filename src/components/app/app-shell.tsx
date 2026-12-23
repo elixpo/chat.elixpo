@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  BookMarked,
   CalendarClock,
   CreditCard,
   FolderClosed,
@@ -54,6 +55,7 @@ const NAV = [
   { href: "/studio", label: "Studio", icon: WandSparkles },
   { href: "/library", label: "Library", icon: Images },
   { href: "/projects", label: "Projects", icon: FolderClosed },
+  { href: "/skills", label: "Skills", icon: BookMarked },
   { href: "/tasks", label: "Tasks", icon: CalendarClock },
 ];
 

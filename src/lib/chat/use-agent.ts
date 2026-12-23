@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type AgentEvent, type AssetRef, applyEvent, type Part } from "@/lib/agent/events";
 import { ApiError, api, failure, message } from "@/lib/client";
 import type { Effort, Focus, PackId } from "@/lib/models/packs";
+import type { SkillRef } from "@/lib/skills/types";
 import type { Conversation, MessageView } from "./db";
 import { onNews, tellTabs } from "./news";
 
@@ -16,6 +17,7 @@ export interface SendOptions {
   model?: string;
   effort?: Effort;
   focus?: Focus;
+  skill?: SkillRef;
   projectId?: string;
   editMessageId?: string;
   regenerate?: boolean;
@@ -247,6 +249,7 @@ export function useAgent(initialId?: string, temporary = false) {
       setError(null);
       const draft = draftOf("assistant");
       const asked = draftOf("user", [
+        ...(options.skill ? [{ type: "skill", skill: options.skill } as Part] : []),
         ...(options.attachments ?? []).map((asset): Part => ({ type: "asset", asset })),
         ...(options.text ? [{ type: "text", text: options.text } as Part] : []),
       ]);
@@ -270,6 +273,7 @@ export function useAgent(initialId?: string, temporary = false) {
             model: options.model || undefined,
             effort: options.effort,
             focus: options.focus,
+            skill: options.skill?.id,
             attachments: options.attachments?.map((a) => a.id),
             uploads: temporary ? options.uploads : undefined,
             temporary: temporary && !chatId.current ? true : undefined,

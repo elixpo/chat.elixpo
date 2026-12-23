@@ -23,7 +23,7 @@ export interface AssetRef {
 export interface ArtifactRef {
   id: string;
   title: string;
-  kind: "html" | "markdown" | "code" | "svg";
+  kind: "html" | "markdown" | "code" | "svg" | "mermaid" | "react";
   language?: string | null;
   version: number;
 }
@@ -88,7 +88,9 @@ export type Part =
     }
   | { type: "asset"; asset: AssetRef }
   | { type: "artifact"; artifact: ArtifactRef }
-  | { type: "plan"; plan: ResearchPlan };
+  | { type: "plan"; plan: ResearchPlan }
+  /** The skill a person chose for this message. */
+  | { type: "skill"; skill: { id: string; name: string } };
 
 /** Folds one event into the message being shown. Used live and when saving. */
 export function applyEvent(parts: Part[], event: AgentEvent): Part[] {

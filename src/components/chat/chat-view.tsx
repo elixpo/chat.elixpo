@@ -180,8 +180,10 @@ export function ChatView({
     (messageId: string, text: string) => {
       const original = messages.find((m) => m.id === messageId);
       const attachments = original?.parts.flatMap((part) => (part.type === "asset" ? [part.asset] : []));
+      const used = original?.parts.find((part) => part.type === "skill");
       follow.current = true;
-      send({ text, attachments, ...choice, editMessageId: messageId });
+      const skill = used?.type === "skill" ? used.skill : undefined;
+      send({ text, attachments, ...choice, skill, editMessageId: messageId });
     },
     [messages, choice, send],
   );
@@ -204,11 +206,12 @@ export function ChatView({
       onChoice={changeChoice}
       onStop={() => agent.stop().catch((error) => toast.error(message(error)))}
       onCall={temporary ? undefined : () => setCalling(true)}
-      onSend={(text, attachments, focus, uploads) => {
+      projectId={chat ? (chat.project_id ?? undefined) : projectId}
+      onSend={(text, attachments, focus, uploads, skill) => {
         follow.current = true;
         // The composer moves to the bottom of the page and must start empty there.
         if (starter.text) setStarter((s) => ({ text: "", key: s.key + 1 }));
-        send({ text, attachments, uploads, ...choice, focus, projectId });
+        send({ text, attachments, uploads, ...choice, focus, skill, projectId });
       }}
     />
   );
@@ -389,6 +392,7 @@ export function ChatView({
         <ArtifactPanel
           key={panel.id}
           artifact={panel}
+          canPublish={!temporary}
           loaded={"content" in panel ? panel : undefined}
           onClose={() => setPanel(null)}
         />

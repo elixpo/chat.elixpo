@@ -12,6 +12,10 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Video creation | No | Yes | Yes, paid plans |
 | Speech and music creation | No | Speech | Yes |
 | Artifacts or Canvas, with versions | Yes | Yes | Yes |
+| Compare and restore versions | Yes | Yes | Yes |
+| Publish an artifact | Yes | Yes | Yes |
+| Diagrams and React components | Yes | Yes | Yes |
+| Export a document to PDF and Word | Yes | Yes | Yes |
 | Projects with files and instructions | Yes | Yes | Yes |
 | Memory and custom instructions | Yes | Yes | Yes |
 | Library of files | Partly | Yes | Yes |
@@ -21,7 +25,7 @@ Checked on 22 December 2026 against the public release notes of Claude and ChatG
 | Realtime voice | Yes | Yes | Yes. No camera |
 | Running code | Yes | Yes | Planned |
 | Connectors and MCP | Yes | Yes | Yes. Remote MCP servers, LixBlogs, LixSketch |
-| Skills | Yes | Yes | Planned |
+| Skills | Yes | Yes | Yes, in the format Crumb uses |
 | Scheduled tasks | Yes | Yes | Yes |
 | Deep research reports | Yes | Yes | Yes, with a plan first and each citation checked. Public web only |
 | Temporary chats | Yes | Yes | Yes |

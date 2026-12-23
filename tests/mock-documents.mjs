@@ -35,7 +35,7 @@ export function readPicture(messages) {
 /** "handbook" asks about an attached long file: search it, then answer with the place found. */
 export function askFile(messages, lastUser) {
   const asked = JSON.stringify(messages[lastUser]?.content ?? "");
-  if (!/handbook/i.test(asked)) return null;
+  if (!/does the handbook say/i.test(asked)) return null;
   const found = messages.slice(lastUser + 1).find((m) => m.role === "tool");
   if (!found) return { call: { name: "search_files", args: { query: "backup generator outage" } } };
   const place = /^\((.+?), (.+?)\) file_id/m.exec(found.content);
