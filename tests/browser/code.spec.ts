@@ -96,7 +96,8 @@ test("a running session survives a reload and can be stopped @phone", async ({ p
   await expect(page.locator(".code-status")).toHaveText(/Working/);
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.locator(".code-status")).toHaveText(/Ready/, { timeout: 30_000 });
-  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+  // The step that was running may say so too.
+  await expect(page.locator("p.meta", { hasText: /^Stopped$/ })).toBeVisible();
 });
 
 test("a pull request is made after the person agrees", async ({ page }) => {
