@@ -4,7 +4,7 @@
  * POLLINATIONS_BASE_URL=http://127.0.0.1:4010
  *
  * The last user message picks the behaviour: "search", "draw", "app", "speak",
- * "remember", "minutes" (loads a skill), "newskill", "slow", "down" (first model fails), anything else is plain text.
+ * "remember", "minutes" (loads a skill), "newskill", "diagram", "component", "handbook", "slow", "down" (first model fails), anything else is plain text.
  *
  * It also answers for Cloudinary: set CLOUDINARY_BASE_URL to the same address.
  */
@@ -67,10 +67,51 @@ export function wav() {
 
 const PAGE = `<style>body{font:18px sans-serif;padding:32px}button{padding:10px 18px}</style><h1>Counter</h1><button id="b">Clicked 0 times</button><script>let n=0;b.onclick=()=>{b.textContent="Clicked "+(++n)+" times"}</script>`;
 
+const COMPONENT = `import { useState } from "react";
+
+export default function Tips() {
+  const [bill, setBill] = useState<number>(40);
+  return (
+    <main style={{ padding: 32 }}>
+      <h1>Tip helper</h1>
+      <label>
+        Bill <input type="number" value={bill} onChange={(event) => setBill(Number(event.target.value))} />
+      </label>
+      <p>A tip of 15% is {(bill * 0.15).toFixed(2)}</p>
+    </main>
+  );
+}`;
+const HANDBOOK = `# Garden handbook
+
+Water the beds **twice a week** in summer.
+
+## Tools
+
+| Tool | Where |
+|---|---|
+| Spade | Shed |
+| Hose | Back wall |
+
+1. Weed the beds
+2. Water them
+3. Lock the shed`;
+
 const PLANS = {
   search: [{ name: "web_search", args: { query: "latest ocean exploration news" } }],
   draw: [{ name: "generate_image", args: { prompt: "A yellow sun over a blue sea", aspect: "square" } }],
   app: [{ name: "create_artifact", args: { title: "Click counter", kind: "html", content: PAGE } }],
+  diagram: [
+    {
+      name: "create_artifact",
+      args: {
+        title: "How an order moves",
+        kind: "mermaid",
+        content: "flowchart LR\n  A[Order] --> B{In stock?}\n  B -->|Yes| C[Ship]\n  B -->|No| D[Reorder]",
+      },
+    },
+  ],
+  component: [{ name: "create_artifact", args: { title: "Tip helper", kind: "react", content: COMPONENT } }],
+  handbook: [{ name: "create_artifact", args: { title: "Garden handbook", kind: "markdown", content: HANDBOOK } }],
   speak: [{ name: "generate_speech", args: { text: "Once upon a time." } }],
   blogpost: [
     {
@@ -97,6 +138,9 @@ const ANSWERS = {
     "Two findings stand out.\n\n| Topic | Source |\n|---|---|\n| New reef mapped | [Example](https://example.com/reef) |\n| Deep sea sensors | [Example](https://example.org/sensors) |\n\nBoth were published this month.",
   draw: "Here is the picture, with a warm sun over calm water.",
   app: "The counter is ready. Press the button to try it.",
+  diagram: "The diagram shows both ways an order can go.",
+  component: "The tip helper is ready.",
+  handbook: "The handbook is ready. It has a section on tools.",
   speak: "Here is the recording.",
   blogpost: "The draft is on LixBlogs. Only you can see it.",
   publish: "The post step is finished.",
