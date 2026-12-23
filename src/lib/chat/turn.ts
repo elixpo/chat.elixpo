@@ -10,6 +10,7 @@ import { getPlan, recordUsage, requireCredits } from "@/lib/billing/usage";
 import { connectorPrompt, connectorTools } from "@/lib/connectors";
 import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
+import { sandboxesOn } from "@/lib/sandbox/client";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
@@ -154,6 +155,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         memoryEnabled,
         knownUrls,
         connected: connected.tools,
+        sandboxes: await sandboxesOn(),
         addCredits: (n) => {
           credits += n;
         },

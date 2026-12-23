@@ -39,12 +39,17 @@ export interface Question {
 export type AgentEvent =
   | { type: "started"; conversation_id: string; run_id: string; model: string; pack: string }
   | { type: "text"; text: string }
+  /** Crumb starts its last answer over, or replaces it. */
+  | { type: "text_revised" }
+  | { type: "text_corrected"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "tool_started"; id: string; name: string; detail: string }
   /** The turn waits for the person to allow a tool. */
   | { type: "tool_asking"; id: string; ask: Question }
   | { type: "tool_allowed"; id: string }
   | { type: "tool_finished"; id: string; name: string; success: boolean; detail?: string }
+  /** What a tool ran and what it printed. */
+  | { type: "tool_output"; id: string; code?: string; output?: string }
   | { type: "sources"; id: string; sources: Source[] }
   | { type: "asset"; asset: AssetRef }
   | { type: "artifact"; artifact: ArtifactRef }
@@ -67,6 +72,8 @@ export type Part =
       ask?: Question;
       note?: string;
       sources?: Source[];
+      code?: string;
+      output?: string;
     }
   | { type: "asset"; asset: AssetRef }
   | { type: "artifact"; artifact: ArtifactRef };
@@ -94,6 +101,16 @@ export function applyEvent(parts: Part[], event: AgentEvent): Part[] {
       return parts.map((part) =>
         part.type === "tool" && part.id === event.id
           ? { ...part, state: event.success ? "done" : "failed", note: event.detail, ask: undefined }
+          : part,
+      );
+    case "text_revised":
+      return last?.type === "text" ? parts.slice(0, -1) : parts;
+    case "text_corrected":
+      return [...(last?.type === "text" ? parts.slice(0, -1) : parts), { type: "text", text: event.text }];
+    case "tool_output":
+      return parts.map((part) =>
+        part.type === "tool" && part.id === event.id
+          ? { ...part, code: event.code ?? part.code, output: event.output ?? part.output }
           : part,
       );
     case "sources":
