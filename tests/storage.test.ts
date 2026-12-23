@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { GET as readAsset } from "@/app/api/assets/[id]/route";
+import { GET as listAssets } from "@/app/api/assets/route";
 import { GET as callback } from "@/app/api/integrations/cloudinary/callback/route";
 import { GET as connect } from "@/app/api/integrations/cloudinary/connect/route";
+import { POST as studio } from "@/app/api/studio/route";
 import { POST as accountsWebhook } from "@/app/api/webhooks/accounts/route";
 import {
   connectedAccount,
@@ -202,4 +204,30 @@ test("deleting an Elixpo account erases our copies and leaves their own Cloudina
     `/platform/image/authenticated/elixpo-chat/u2/${other.id}`,
     `/my-cloud/image/upload/elixpo-chat/${personal.id}`,
   ]);
+});
+
+test("files are found by name or description, only among a person's own", async () => {
+  await signIn("u2");
+  await saveAsset({ userId: "u1", media: image(), origin: "generated", prompt: "A red Lighthouse" });
+  await saveAsset({ userId: "u1", media: image(), origin: "generated", prompt: "a boat" });
+  await saveAsset({ userId: "u2", media: image(), origin: "generated", prompt: "a lighthouse at sea" });
+  const response = await listAssets(
+    new Request("https://chat.test/api/assets?q=lighthouse", { headers: { cookie: "elixpo_session=token-u1" } }),
+    none,
+  );
+  const { assets } = (await response.json()) as { assets: { prompt: string }[] };
+  expect(assets.map((a) => a.prompt)).toEqual(["A red Lighthouse"]);
+});
+
+test("Studio makes images and video only", async () => {
+  const response = await studio(
+    new Request("https://chat.test/api/studio", {
+      method: "POST",
+      headers: { cookie: "elixpo_session=token-u1", origin: "https://chat.test", host: "chat.test" },
+      body: JSON.stringify({ mode: "speech", prompt: "hello" }),
+    }),
+    none,
+  );
+  expect(response.status).toBe(400);
+  expect(stored()).toHaveLength(0);
 });
