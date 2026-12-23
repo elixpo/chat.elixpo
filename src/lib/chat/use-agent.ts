@@ -147,6 +147,17 @@ export function useAgent(initialId?: string) {
     [load],
   );
 
+  /** Shows a chat that changed on the server, such as after a voice call. */
+  const open = useCallback(
+    async (id: string) => {
+      if (chatId.current !== id) window.history.replaceState(null, "", `/chat/${id}`);
+      chatId.current = id;
+      await load(id).catch((reason) => setError({ message: message(reason), code: "error" }));
+      window.dispatchEvent(new Event("chats-changed"));
+    },
+    [load],
+  );
+
   const stop = useCallback(() => abort.current?.abort(), []);
-  return { chat, setChat, messages, setMessages, status, progress, error, setError, send, stop, chatId };
+  return { chat, setChat, messages, setMessages, status, progress, error, setError, send, open, stop, chatId };
 }

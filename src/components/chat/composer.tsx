@@ -3,6 +3,7 @@
 import {
   AppWindow,
   ArrowUp,
+  AudioLines,
   FileText,
   Globe,
   ImageIcon,
@@ -57,6 +58,7 @@ export function Composer({
   onChoice,
   onSend,
   onStop,
+  onCall,
 }: {
   running: boolean;
   initialText?: string;
@@ -64,6 +66,7 @@ export function Composer({
   onChoice: (change: Partial<ModelChoice>) => void;
   onSend: (text: string, attachments: AssetRef[], focus?: Focus) => void;
   onStop: () => void;
+  onCall: () => void;
 }) {
   const account = useAccount();
   const [text, setText] = useState(initialText);
@@ -338,6 +341,10 @@ export function Composer({
             {running ? (
               <button type="button" className="send" aria-label="Stop" title="Stop" onClick={onStop}>
                 <Square size={15} fill="currentColor" />
+              </button>
+            ) : !text.trim() && !files.length && !uploading && recording === "off" ? (
+              <button type="button" className="send" aria-label="Talk to Lumi" title="Talk to Lumi" onClick={onCall}>
+                <AudioLines size={19} />
               </button>
             ) : (
               <button type="submit" className="send" aria-label="Send" title="Send" disabled={!ready}>

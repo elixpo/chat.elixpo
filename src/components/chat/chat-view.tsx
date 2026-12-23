@@ -14,6 +14,7 @@ import { assetUrl } from "./asset";
 import { Composer } from "./composer";
 import { Message } from "./message";
 import { useModelChoice } from "./model-picker";
+import { VoiceCall } from "./voice-call";
 
 const STARTERS = [
   { icon: FileSearch, text: "Compare three topics from this week's science news, with sources" },
@@ -36,6 +37,7 @@ export function ChatView({
   const { messages, status, chat } = agent;
   const [choice, changeChoice] = useModelChoice();
   const [panel, setPanel] = useState<ArtifactRef | LoadedArtifact | null>(null);
+  const [calling, setCalling] = useState(false);
   const [starter, setStarter] = useState({ text: initialText, key: 0 });
   const share = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -123,6 +125,7 @@ export function ChatView({
       choice={choice}
       onChoice={changeChoice}
       onStop={agent.stop}
+      onCall={() => setCalling(true)}
       onSend={(text, attachments, focus) => {
         follow.current = true;
         // The composer moves to the bottom of the page and must start empty there.
@@ -131,6 +134,24 @@ export function ChatView({
       }}
     />
   );
+
+  if (calling) {
+    return (
+      <div className="chat">
+        <div className="chat-col">
+          <VoiceCall
+            chatId={chat?.id}
+            projectId={projectId}
+            onClose={(saved) => {
+              setCalling(false);
+              follow.current = true;
+              if (saved) agent.open(saved);
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (!messages.length && status !== "loading" && !agent.error) {
     return (

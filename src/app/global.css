@@ -1955,6 +1955,133 @@ button.card:hover {
   background: var(--ink);
   color: var(--ink-inverse);
 }
+.call {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 24px 36px;
+}
+.call-left {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.call-stage {
+  flex: 1;
+  min-height: 0;
+  width: min(620px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.call-orb {
+  --level: 0;
+  position: relative;
+  flex: none;
+  width: 190px;
+  height: 190px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--blue-wash);
+  transition: background 0.3s;
+}
+.call-orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  opacity: 0.5;
+  transform: scale(calc(1 + var(--level) * 0.45));
+}
+.call-orb[data-phase="speaking"] {
+  background: color-mix(in srgb, var(--green) 24%, var(--paper));
+}
+.call-orb[data-phase="ended"] {
+  background: var(--paper-deep);
+}
+.call-orb img {
+  position: relative;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.call-orb:is([data-phase="connecting"], [data-phase="thinking"], [data-phase="searching"]) img {
+  animation: call-wait 1.6s ease-in-out infinite;
+}
+@keyframes call-wait {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.call-status {
+  margin: 28px 0 0;
+  font: 26px var(--serif);
+}
+.call-end {
+  color: var(--muted);
+}
+.call-captions {
+  min-height: 130px;
+  max-height: 34vh;
+  overflow-y: auto;
+  margin-top: 10px;
+  line-height: 1.55;
+}
+.call-captions p {
+  margin: 8px 0 0;
+}
+.call-you {
+  color: var(--muted);
+}
+.call-actions {
+  display: flex;
+  gap: 14px;
+}
+.call-btn {
+  min-width: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.call-btn:hover {
+  border-color: var(--ink);
+}
+.call-btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ink-inverse);
+}
+.call-hang {
+  border-color: transparent;
+  background: #c9452a;
+  color: #fff;
+}
+.call-hang:hover {
+  border-color: transparent;
+  background: #ad3920;
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-orb::before {
+    transform: none;
+  }
+  .call-orb img {
+    animation: none !important;
+  }
+}
 .composer-note {
   margin: 0.6rem 0 0;
   color: var(--muted);
