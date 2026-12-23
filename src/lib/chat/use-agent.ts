@@ -16,6 +16,8 @@ export interface SendOptions {
   projectId?: string;
   editMessageId?: string;
   regenerate?: boolean;
+  /** Starts a research plan. No message of the person is added. */
+  research?: { id: string; questions: string[]; answer: string };
 }
 
 /** Reads the newline-delimited events of one turn. */
@@ -86,6 +88,7 @@ export function useAgent(initialId?: string) {
         ],
       };
       setMessages((current) => {
+        if (options.research) return [...current, draft];
         if (options.regenerate) {
           const lastUser = current.map((m) => m.role).lastIndexOf("user");
           return [...current.slice(0, lastUser + 1), draft];
@@ -112,6 +115,7 @@ export function useAgent(initialId?: string) {
             project_id: chatId.current ? undefined : options.projectId,
             edit_message_id: options.editMessageId,
             regenerate: options.regenerate,
+            research: options.research,
           }),
         });
         if (!response.ok || !response.body) throw await failure(response);

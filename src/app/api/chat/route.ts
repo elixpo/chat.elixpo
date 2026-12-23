@@ -10,16 +10,22 @@ export const POST = withUser(async (request, user) => {
     ? body.attachments.filter((id): id is string => typeof id === "string").slice(0, 10)
     : [];
   const regenerate = body.regenerate === true;
+  const research = body.research as Record<string, unknown> | undefined;
   return startTurn(user, {
     pack: body.pack,
     model: text(body.model, "Model", 120, false) || undefined,
     effort: isEffort(body.effort) ? body.effort : undefined,
     focus: isFocus(body.focus) ? body.focus : undefined,
-    text: text(body.text, "Message", 60_000, !attachments.length && !regenerate),
+    text: text(body.text, "Message", 60_000, !attachments.length && !regenerate && !research),
     attachments,
-    conversationId: text(body.conversation_id, "Chat", 64, regenerate) || undefined,
+    conversationId: text(body.conversation_id, "Chat", 64, regenerate || Boolean(research)) || undefined,
     projectId: text(body.project_id, "Project", 64, false) || undefined,
     editMessageId: text(body.edit_message_id, "Message id", 64, false) || undefined,
     regenerate,
+    research: research && {
+      id: text(research.id, "Plan", 64),
+      questions: research.questions,
+      answer: text(research.answer, "Answer", 1000, false),
+    },
   });
 });

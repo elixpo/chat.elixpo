@@ -12,6 +12,8 @@ import { viewFiles } from "@/lib/documents/store";
 import { documentTools } from "@/lib/documents/tools";
 import { CHAT_MODELS, type Effort, type Focus, PACKS, type PackId } from "@/lib/models/packs";
 import { modelsForPack } from "@/lib/models/registry";
+import { type StartRequest, startPlan } from "@/lib/research/plan";
+import { researchTurn } from "@/lib/research/turn";
 import { getDb } from "@/lib/server/env";
 import { HttpError } from "@/lib/server/http";
 import { type AssetRow, assetRef, getAssets, readMedia, toDataUri } from "@/lib/server/storage";
@@ -19,6 +21,7 @@ import {
   type Conversation,
   createConversation,
   getMessages,
+  parseParts,
   requireConversation,
   requireProject,
   saveMessage,
@@ -40,6 +43,8 @@ export interface TurnRequest {
   editMessageId?: string;
   /** Answer the last user message again. */
   regenerate?: boolean;
+  /** Starts a research plan that was shown in this chat. */
+  research?: StartRequest;
 }
 
 export const shorten = (value: string) => {
@@ -97,10 +102,16 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
         projectId: request.projectId,
       });
 
-  if (request.regenerate) {
+  let focus = request.focus;
+  let started: Awaited<ReturnType<typeof startPlan>> | null = null;
+  if (request.research) {
+    started = await startPlan(user.id, conversation.id, request.research, { plan, pack: pack.id, model: choice?.id });
+  } else if (request.regenerate) {
     const rows = await getMessages(conversation.id);
     const lastUser = rows.map((row) => row.role).lastIndexOf("user");
     if (lastUser === -1) throw new HttpError(400, "There is no message to answer again.");
+    // Trying a research plan again makes a new plan, not a plain answer.
+    if (rows.slice(lastUser + 1).some((row) => parseParts(row).some((p) => p.type === "plan"))) focus = "research";
     if (rows[lastUser + 1]) await truncateFrom(conversation.id, rows[lastUser + 1].id);
   } else {
     if (request.editMessageId) await truncateFrom(conversation.id, request.editMessageId);
@@ -140,7 +151,7 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
     let totals = { steps: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 };
     try {
       const [{ messages, knownUrls, memoryEnabled, files }, connected] = await Promise.all([
-        gather(user, conversation, request.focus),
+        gather(user, conversation, focus),
         connectorTools(user.id),
       ]);
       if (connected.names.length) {
@@ -160,7 +171,10 @@ export async function startTurn(user: SessionUser, request: TurnRequest): Promis
           credits += n;
         },
       };
-      const summary = await runTurn({ pack, models, effort: request.effort, messages, context, emit });
+      const summary =
+        started || focus === "research"
+          ? await researchTurn({ context, emit, messages, pack: pack.id, model: choice?.id, run: started })
+          : await runTurn({ pack, models, effort: request.effort, messages, context, emit });
       ({ finish, model } = summary);
       totals = summary;
     } catch (error) {
