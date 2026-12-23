@@ -8,6 +8,7 @@ import {
   HardDrive,
   LogOut,
   Palette,
+  Plug,
   Smile,
   Trash2,
   UserRound,
@@ -24,6 +25,7 @@ import type { Conversation } from "@/lib/chat/db";
 import { FORMATS, LENGTHS, PERSONAS, type PersonaId, type Preferences } from "@/lib/chat/preferences";
 import { api, message } from "@/lib/client";
 import { signOut, useAccount } from "./app-shell";
+import { ConnectorsPanel } from "./connectors-panel";
 import { StoragePanel } from "./storage-panel";
 
 interface Settings {
@@ -38,6 +40,7 @@ const SECTIONS = [
   { id: "personality", label: "Personality", icon: Smile },
   { id: "memory", label: "Memory", icon: Brain },
   { id: "plan", label: "Plan and usage", icon: CreditCard },
+  { id: "connectors", label: "Connected apps", icon: Plug },
   { id: "storage", label: "File storage", icon: HardDrive },
   { id: "archived", label: "Archived chats", icon: Archive },
   { id: "account", label: "Account", icon: UserRound },
@@ -51,6 +54,7 @@ const fail = (error: unknown) => {
 function sectionFromAddress(): Section {
   const query = new URLSearchParams(window.location.search);
   if (query.has("cloudinary")) return "storage";
+  if (query.has("connector")) return "connectors";
   if (query.has("upgraded") || query.has("credited")) return "plan";
   return SECTIONS.find((s) => s.id === query.get("section"))?.id ?? "general";
 }
@@ -89,7 +93,17 @@ export function SettingsView({ section: asked }: { section?: string }) {
       <div className="settings-body">
         <nav className="settings-nav" aria-label="Settings">
           {SECTIONS.map(({ id, label, icon: Icon }) => (
-            <button type="button" key={id} aria-current={section === id ? "page" : undefined} onClick={() => open(id)}>
+            <button
+              type="button"
+              key={id}
+              aria-current={section === id ? "page" : undefined}
+              // On a phone the list scrolls sideways, so the open section is brought into view.
+              ref={(element) => {
+                const list = element?.parentElement;
+                if (section === id && list) list.scrollLeft = element.offsetLeft - list.offsetLeft - 16;
+              }}
+              onClick={() => open(id)}
+            >
               <Icon size={17} /> {label}
             </button>
           ))}
@@ -99,6 +113,7 @@ export function SettingsView({ section: asked }: { section?: string }) {
           {section === "personality" && settings && <Personality settings={settings} save={save} />}
           {section === "memory" && settings && <Memory settings={settings} save={save} />}
           {section === "plan" && <PlanAndUsage />}
+          {section === "connectors" && <ConnectorsPanel />}
           {section === "storage" && <StoragePanel />}
           {section === "archived" && <Archived />}
           {section === "account" && <AccountSection />}

@@ -12,11 +12,13 @@ import {
   Mic,
   NotebookPen,
   Paperclip,
+  Plug,
   Plus,
   Square,
   Video,
   X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "@/components/app/app-shell";
@@ -69,6 +71,7 @@ export function Composer({
   onCall: () => void;
 }) {
   const account = useAccount();
+  const router = useRouter();
   const [text, setText] = useState(initialText);
   const [files, setFiles] = useState<AssetRef[]>([]);
   /** The text of pasted attachments, so they can be put back in the box. */
@@ -281,6 +284,13 @@ export function Composer({
                 onSelect={() => setLibrary(true)}
               >
                 From your library
+              </MenuItem>
+              <MenuItem
+                icon={<Plug size={17} />}
+                note="LixBlogs, LixSketch and others"
+                onSelect={() => router.push("/settings?section=connectors")}
+              >
+                Connected apps
               </MenuItem>
               <MenuLine />
               <MenuLabel>What to make</MenuLabel>

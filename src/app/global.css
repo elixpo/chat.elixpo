@@ -2006,6 +2006,92 @@ button.card:hover {
   background: var(--ink);
   color: var(--ink-inverse);
 }
+.approval {
+  margin: 0.8rem 0;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--ink);
+  border-radius: 1.1rem;
+  background: var(--card);
+}
+.approval h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.approval pre {
+  max-height: 220px;
+  margin: 0.7rem 0 0;
+  overflow: auto;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.approval .dialog-actions {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.connector {
+  padding: 0.4rem 0 1rem;
+  border-top: 1px solid var(--line);
+}
+.connector .switch-row {
+  border-bottom: 0;
+}
+.connector-name {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.connector-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.connector-foot > .btn {
+  margin-left: auto;
+}
+.connector-foot summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.connector-foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.connector-foot li {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+.connector-foot small {
+  color: var(--muted);
+}
+.connector-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.connector-card .muted {
+  font-size: 0.88rem;
+}
+.connector-card a {
+  text-decoration: underline;
+}
+.connector-card .btn + .btn {
+  margin-left: 0.5rem;
+}
 .call {
   flex: 1;
   min-height: 0;

@@ -1,11 +1,11 @@
 "use client";
 
-import { Code, Download, Eye, Pencil, X } from "lucide-react";
+import { Code, Download, Eye, NotebookPen, Pencil, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Select } from "@/components/ui/menu";
 import type { ArtifactRef } from "@/lib/agent/events";
-import { api, message } from "@/lib/client";
+import { ApiError, api, message } from "@/lib/client";
 import { CopyButton, Markdown } from "./markdown";
 
 /**
@@ -82,6 +82,21 @@ export function ArtifactPanel({
     URL.revokeObjectURL(url);
   };
 
+  const draftPost = async () => {
+    const waiting = toast.loading("Saving a draft on LixBlogs");
+    const open = (label: string, url: string) => ({ label, onClick: () => window.open(url, "_blank", "noopener") });
+    try {
+      const { url } = await api<{ url: string }>("/api/connectors/draft", { body: { artifact_id: artifact.id } });
+      toast.success("Saved as a private draft", { id: waiting, action: open("Open", url), duration: 10_000 });
+    } catch (error) {
+      const connect = error instanceof ApiError && error.code === "not_connected";
+      toast.error(message(error), {
+        id: waiting,
+        action: connect ? open("Connect", "/settings?section=connectors") : undefined,
+      });
+    }
+  };
+
   const canPreview = artifact.kind !== "code";
   return (
     <section className="artifact-panel" aria-label={artifact.title}>
@@ -135,6 +150,17 @@ export function ArtifactPanel({
                   onClick={() => setDraft(data?.content ?? "")}
                 >
                   <Pencil size={16} />
+                </button>
+              )}
+              {!loaded && artifact.kind === "markdown" && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Save as a LixBlogs draft"
+                  title="Save as a LixBlogs draft"
+                  onClick={draftPost}
+                >
+                  <NotebookPen size={16} />
                 </button>
               )}
               <CopyButton text={data?.content ?? ""} />

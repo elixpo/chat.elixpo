@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { type ArtifactRef, type AssetRef, type Part, partsToText } from "@/lib/agent/events";
+import { type ArtifactRef, type AssetRef, type Part, partsToText, type Question } from "@/lib/agent/events";
 import type { MessageView } from "@/lib/chat/db";
 import { api, message as errorText } from "@/lib/client";
 import type { LoadedArtifact } from "./artifact-panel";
@@ -62,10 +62,54 @@ function group(parts: Part[]): (Exclude<Part, Step> | { type: "steps"; steps: St
   return out;
 }
 
+const APPS: Record<string, string> = { blogs: "LixBlogs", sketch: "LixSketch" };
+
+/** A connected app's tool is called `app__tool_name`. */
+function label({ name }: { name: string }): string {
+  const [app, tool] = name.split("__");
+  if (!tool) return TOOL_LABELS[name] ?? name.replaceAll("_", " ");
+  const known = APPS[app.replace(/\d+$/, "")];
+  const title = known ?? app.charAt(0).toUpperCase() + app.slice(1).replaceAll("_", " ");
+  return `${title}: ${tool.replace(/[_-]+/g, " ")}`;
+}
+
+/** Asks before a connected app is changed. The turn waits for the answer. */
+function Approval({ ask }: { ask: Question }) {
+  const [sent, setSent] = useState(false);
+  const answer = async (value: "once" | "always" | "no") => {
+    setSent(true);
+    try {
+      await api(`/api/approvals/${ask.id}`, { body: { answer: value } });
+    } catch (error) {
+      setSent(false);
+      toast.error(errorText(error));
+    }
+  };
+  return (
+    <section className="approval" role="alertdialog" aria-label={ask.title}>
+      <h3>{ask.title}</h3>
+      {ask.text && <pre>{ask.text}</pre>}
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-small" disabled={sent} onClick={() => answer("no")}>
+          No
+        </button>
+        {ask.always && (
+          <button type="button" className="btn btn-small" disabled={sent} onClick={() => answer("always")}>
+            Always in this chat
+          </button>
+        )}
+        <button type="button" className="btn btn-dark btn-small" disabled={sent} onClick={() => answer("once")}>
+          {ask.action}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
   const tools = steps.filter((s) => s.type === "tool");
-  const running = tools.find((s) => s.state === "running");
-  const label = (step: Extract<Step, { type: "tool" }>) => TOOL_LABELS[step.name] ?? step.name.replaceAll("_", " ");
+  const running = tools.find((s) => s.state === "running" || s.state === "asking");
+  const asking = live ? tools.flatMap((s) => (s.state === "asking" && s.ask ? [s.ask] : [])) : [];
   const summary = running
     ? `${label(running)}${running.detail ? `: ${running.detail}` : ""}`
     : !tools.length
@@ -74,61 +118,66 @@ function Steps({ steps, live }: { steps: Step[]; live: boolean }) {
         ? `${label(tools[0])}${tools[0].detail ? `: ${tools[0].detail}` : ""}`
         : `${tools.length} steps`;
   return (
-    <details className="steps">
-      <summary>
-        {live && (running || !tools.length) ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : tools.length ? (
-          <Check size={16} />
-        ) : (
-          <Brain size={16} />
-        )}
-        <span className="clamp" style={{ flex: 1, WebkitLineClamp: 1 }}>
-          {summary}
-        </span>
-        <ChevronDown size={15} />
-      </summary>
-      <ol>
-        {steps.map((step, index) =>
-          step.type === "reasoning" ? (
-            <li key={`reasoning-${index}`}>
-              <Brain size={15} />
-              <p style={{ whiteSpace: "pre-wrap" }}>{step.text.trim()}</p>
-            </li>
+    <>
+      <details className="steps">
+        <summary>
+          {live && (running || !tools.length) ? (
+            <LoaderCircle className="spin" size={16} />
+          ) : tools.length ? (
+            <Check size={16} />
           ) : (
-            <li key={step.id}>
-              {step.state === "running" ? (
-                <LoaderCircle className={live ? "spin" : ""} size={15} />
-              ) : step.state === "failed" ? (
-                <TriangleAlert size={15} />
-              ) : (
-                <Check size={15} />
-              )}
-              <div>
-                {label(step)}
-                {step.detail && <p>{step.detail}</p>}
-                {step.state === "failed" && step.note && <p className="error">{step.note}</p>}
-                {step.sources?.length ? (
-                  <div className="sources">
-                    {step.sources.map((source) => (
-                      <a
-                        key={source.url}
-                        href={source.url}
-                        title={source.title}
-                        target="_blank"
-                        rel="noreferrer noopener nofollow"
-                      >
-                        {host(source.url)}
-                      </a>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            </li>
-          ),
-        )}
-      </ol>
-    </details>
+            <Brain size={16} />
+          )}
+          <span className="clamp" style={{ flex: 1, WebkitLineClamp: 1 }}>
+            {summary}
+          </span>
+          <ChevronDown size={15} />
+        </summary>
+        <ol>
+          {steps.map((step, index) =>
+            step.type === "reasoning" ? (
+              <li key={`reasoning-${index}`}>
+                <Brain size={15} />
+                <p style={{ whiteSpace: "pre-wrap" }}>{step.text.trim()}</p>
+              </li>
+            ) : (
+              <li key={step.id}>
+                {step.state === "running" || step.state === "asking" ? (
+                  <LoaderCircle className={live ? "spin" : ""} size={15} />
+                ) : step.state === "failed" ? (
+                  <TriangleAlert size={15} />
+                ) : (
+                  <Check size={15} />
+                )}
+                <div>
+                  {label(step)}
+                  {step.detail && <p>{step.detail}</p>}
+                  {step.state === "failed" && step.note && <p className="error">{step.note}</p>}
+                  {step.sources?.length ? (
+                    <div className="sources">
+                      {step.sources.map((source) => (
+                        <a
+                          key={source.url}
+                          href={source.url}
+                          title={source.title}
+                          target="_blank"
+                          rel="noreferrer noopener nofollow"
+                        >
+                          {host(source.url)}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            ),
+          )}
+        </ol>
+      </details>
+      {asking.map((ask) => (
+        <Approval key={ask.id} ask={ask} />
+      ))}
+    </>
   );
 }
 
@@ -275,7 +324,7 @@ export function Message({
       })}
       {live &&
         (progress || last?.type !== "text") &&
-        !(last?.type === "tool" && last.state === "running" && !progress) && (
+        !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) && (
           <p className="working" role="status">
             <LoaderCircle className="spin" size={16} /> {progress || "Working"}
           </p>
