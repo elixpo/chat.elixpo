@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { SITE_URL } from "@/lib/site";
 import "./global.css";
 
 const description =
@@ -7,7 +8,7 @@ const description =
 
 export const viewport: Viewport = { themeColor: "#fbfbf8" };
 export const metadata: Metadata = {
-  metadataBase: new URL("https://chat.elixpo.com"),
+  metadataBase: new URL(SITE_URL),
   title: { default: "Elixpo Chat", template: "%s | Elixpo Chat" },
   description,
   applicationName: "Elixpo Chat",
