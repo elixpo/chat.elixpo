@@ -3849,3 +3849,82 @@ kbd {
     animation-duration: 1.6s !important;
   }
 }
+
+/* Live turns, versions, branches and temporary chats */
+.side-state {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 30px;
+  color: var(--muted);
+}
+.side-new-answer {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.versions {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.versions .icon-btn {
+  width: 26px;
+}
+.branch-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0 0 1.8rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.branch-note svg {
+  flex: none;
+}
+.branch-note a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.temporary-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 1.2rem 0;
+}
+.temporary-toggle[aria-pressed="true"] {
+  border-style: dashed;
+  border-color: var(--ink);
+  background: var(--paper-deep);
+}
+.temporary-note {
+  max-width: 34rem;
+  margin: -0.9rem 0 1.6rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.temporary-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+:is(.welcome, .chat)[data-temporary="true"] .composer {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+.chat[data-temporary="true"] .chat-head {
+  border-bottom-style: dashed;
+  background: var(--paper-deep);
+}
+@media (max-width: 760px) {
+  .temporary-bar {
+    padding-top: 14px;
+  }
+}
