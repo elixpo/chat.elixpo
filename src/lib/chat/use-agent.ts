@@ -35,7 +35,7 @@ interface Loaded {
 }
 
 /** Reads the newline-delimited events of one turn, as many at a time as arrive together. */
-async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AgentEvent[]> {
+export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AgentEvent[]> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";

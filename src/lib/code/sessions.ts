@@ -80,6 +80,9 @@ export interface SessionView {
   files: ChangedFile[];
   pushedBranch: string | null;
   pullUrl: string | null;
+  /** Whether there are changes that were not pushed. */
+  ahead: boolean;
+  baseSha: string | null;
   credits: number;
   createdAt: number;
   updatedAt: number;
@@ -104,12 +107,15 @@ type Listed = Omit<CodeSession, "patch"> & {
   credits: number;
   open: CodeTurn["state"] | null;
   awake: number | null;
+  tree: string | null;
 };
 
 const LISTED = `SELECT s.id, s.user_id, s.title, s.source, s.repo, s.private, s.branch, s.pack, s.model, s.state,
-    s.files, s.pushed_branch, s.pull_url, s.created_at, s.updated_at,
+    s.files, s.pushed_branch, s.pushed_tree, s.pull_url, s.base_sha, s.created_at, s.updated_at,
     (SELECT COALESCE(SUM(credits), 0) FROM code_turns t WHERE t.session_id = s.id) AS credits,
     (SELECT state FROM code_turns t WHERE t.session_id = s.id AND t.state <> 'done') AS open,
+    (SELECT json_extract(outcome, '$.tree') FROM code_turns t WHERE t.session_id = s.id
+       AND json_extract(outcome, '$.tree') IS NOT NULL ORDER BY created_at DESC LIMIT 1) AS tree,
     (SELECT 1 FROM sandboxes b WHERE b.purpose = 'code' AND b.owner_id = s.id AND b.state = 'running'
        AND b.lease_until > ?2) AS awake
   FROM code_sessions s WHERE s.user_id = ?1`;
@@ -124,6 +130,7 @@ function viewOf(row: Listed): SessionView {
       : row.awake
         ? "waiting"
         : "asleep";
+  const files = JSON.parse(row.files) as ChangedFile[];
   return {
     id: row.id,
     title: row.title,
@@ -134,9 +141,11 @@ function viewOf(row: Listed): SessionView {
     pack: row.pack,
     model: row.model,
     status,
-    files: JSON.parse(row.files) as ChangedFile[],
+    files,
     pushedBranch: row.pushed_branch,
     pullUrl: row.pull_url,
+    ahead: files.length > 0 && row.tree !== row.pushed_tree,
+    baseSha: row.base_sha,
     credits: row.credits,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
