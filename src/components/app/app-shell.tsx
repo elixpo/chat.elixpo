@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  BookMarked,
   CreditCard,
   FolderClosed,
   Images,
@@ -51,6 +52,7 @@ const NAV = [
   { href: "/studio", label: "Studio", icon: WandSparkles },
   { href: "/library", label: "Library", icon: Images },
   { href: "/projects", label: "Projects", icon: FolderClosed },
+  { href: "/skills", label: "Skills", icon: BookMarked },
 ];
 
 function groupByAge(chats: Conversation[]) {

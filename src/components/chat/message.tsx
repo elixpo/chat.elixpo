@@ -23,6 +23,7 @@ import { api, message as errorText } from "@/lib/client";
 import type { LoadedArtifact } from "./artifact-panel";
 import { AssetFigure, assetUrl, Player } from "./asset";
 import { CopyButton, Markdown } from "./markdown";
+import { SkillsUsed } from "./skill-menu";
 
 const TOOL_LABELS: Record<string, string> = {
   web_search: "Searched the web",
@@ -36,6 +37,9 @@ const TOOL_LABELS: Record<string, string> = {
   update_artifact: "Updated the artifact",
   read_artifact: "Opened the artifact",
   remember: "Saved a memory",
+  load_skill: "Used a skill",
+  read_skill_file: "Read a skill file",
+  create_skill: "Saved a skill",
 };
 
 const host = (url: string) => {
@@ -244,6 +248,7 @@ export function Message({
             )
           ) : null,
         )}
+        <SkillsUsed parts={message.parts} />
         {draft === null ? (
           text && <div className="bubble">{text}</div>
         ) : (
@@ -320,8 +325,10 @@ export function Message({
         if (part.type === "steps") return <Steps key={`steps-${index}`} steps={part.steps} live={live} />;
         if (part.type === "text") return <Markdown key={`text-${index}`} text={part.text} />;
         if (part.type === "asset") return <AssetFigure key={part.asset.id} asset={part.asset} />;
+        if (part.type === "skill") return null;
         return <ArtifactCard key={part.artifact.id} artifact={part.artifact} onOpen={onOpenArtifact} />;
       })}
+      <SkillsUsed parts={message.parts} />
       {live &&
         (progress || last?.type !== "text") &&
         !(last?.type === "tool" && (last.state === "running" || last.state === "asking") && !progress) && (
