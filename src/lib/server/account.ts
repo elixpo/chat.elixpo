@@ -41,6 +41,8 @@ export async function eraseUser(userId: string): Promise<void> {
     byUser("approvals"),
     byUser("sandboxes"),
     byUser("gateway_tokens"),
+    byUser("devices"),
+    byUser("device_codes"),
     byUser("code_turns"),
     byUser("code_sessions"),
     byUser("github_accounts"),
