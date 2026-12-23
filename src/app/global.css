@@ -4971,8 +4971,8 @@ kbd {
 }
 .float-chart {
   width: 120px;
-  top: 13%;
-  left: 57%;
+  top: 25%;
+  left: 62%;
   rotate: 7deg;
   animation-duration: 23s;
   animation-delay: -9s;
@@ -5001,6 +5001,11 @@ kbd {
     translate: 8px 14px;
   }
 }
+/* Short pages: the footer covers the scene. */
+.has-scene + footer {
+  position: relative;
+  z-index: 1;
+}
 .lumi {
   user-select: none;
 }
@@ -5016,7 +5021,7 @@ kbd {
   object-fit: contain;
   object-position: right bottom;
 }
-.page-head:has(> .lumi) > :not(.lumi, .scene) {
+.page-head:has(> .lumi) > :not(.lumi) {
   max-width: min(1000px, 100% - clamp(170px, 19vw, 270px));
 }
 .page-head:has(> .lumi) {
@@ -5093,7 +5098,11 @@ kbd {
     margin-bottom: 1rem;
     object-position: left bottom;
   }
-  .page-head:has(> .lumi) > :not(.lumi, .scene) {
+  .float {
+    opacity: 0.4;
+  }
+  .page-head:has(> .lumi) > :not(.lumi),
+  .page-head:has(> .lumi) > p:not(.eyebrow) {
     max-width: none;
   }
   .welcome > .lumi {
